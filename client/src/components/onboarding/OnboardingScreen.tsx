@@ -115,11 +115,25 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }
       <div className="w-full max-w-md mx-auto flex-1 flex flex-col justify-between h-full">
         {/* ── Top Header Bar ── */}
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-3">
             <span className="text-2xl font-black tracking-tight text-theme-text">Rise</span>
-            <span className="text-[10px] font-black uppercase tracking-widest px-2.5 py-1 rounded-full bg-blue-500/15 text-blue-600 dark:text-blue-400 border border-blue-500/25">
-              {step === 'NAME' ? 'Step 1 of 3' : step === 'AGE' ? 'Step 2 of 3' : 'Step 3 of 3'}
-            </span>
+            {/* 3-Step Segmented Progress Bar */}
+            <div className="flex items-center gap-1.5 w-24">
+              {[0, 1, 2].map((idx) => {
+                const stepIdx = step === 'NAME' ? 0 : step === 'AGE' ? 1 : 2;
+                const isFilled = idx <= stepIdx;
+                return (
+                  <div
+                    key={idx}
+                    className={`h-1.5 flex-1 rounded-full transition-all duration-300 ${
+                      isFilled
+                        ? 'bg-blue-600 shadow-[0_0_8px_rgba(37,99,235,0.45)]'
+                        : 'bg-theme-card-border/60'
+                    }`}
+                  />
+                );
+              })}
+            </div>
           </div>
 
           {step !== 'NAME' && (
@@ -146,23 +160,19 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }
                ════════════════════════════════════════════ */
             <div className="space-y-8 animate-fade-in py-4">
               <div>
-                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 text-xs font-bold border border-blue-500/20 mb-3">
-                  <User size={13} />
-                  <span>Personal Profile</span>
-                </div>
                 <h1 className="text-4xl sm:text-5xl font-black tracking-tight text-theme-text leading-tight">
-                  What's your name?
+                  Who is rising today?
                 </h1>
                 <p className="text-sm text-theme-subtext mt-2 leading-relaxed font-medium">
-                  Rise uses your name to personalize your wake-up greetings and challenge statistics.
+                  Tell us your name. Great mornings and unstoppable streaks start with you.
                 </p>
               </div>
 
               {/* Name Input Field */}
               <div className="space-y-3">
-                <div className="relative flex items-center">
-                  <div className="absolute left-4.5 text-blue-500 pointer-events-none">
-                    <User size={22} strokeWidth={2.4} />
+                <div className="relative flex items-center w-full">
+                  <div className="absolute left-4 text-blue-500 pointer-events-none flex items-center justify-center">
+                    <User size={20} strokeWidth={2.4} />
                   </div>
                   <input
                     type="text"
@@ -177,7 +187,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }
                     placeholder="Enter your name"
                     maxLength={32}
                     autoFocus
-                    className="w-full pl-13 pr-4 py-4 rounded-2xl bg-theme-card border-2 border-theme-card-border text-theme-text text-lg font-black placeholder:text-theme-muted placeholder:font-normal focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/20 transition-all shadow-card"
+                    className="w-full pl-14 pr-4 py-4 rounded-2xl bg-theme-card border-2 border-theme-card-border text-theme-text text-lg font-black placeholder:text-theme-muted placeholder:font-normal focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/20 transition-all shadow-card"
                   />
                 </div>
                 {nameError && (

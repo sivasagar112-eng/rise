@@ -1,6 +1,6 @@
 import React, { useState, useRef } from 'react';
-import { Alarm } from '../../types/alarm';
-import { X, Trash2 } from 'lucide-react';
+import { Alarm, DismissalType } from '../../types/alarm';
+import { X, Trash2, Dumbbell, Smartphone, Calculator, Sun, Scan, Shuffle } from 'lucide-react';
 import { ScrollPicker } from './ScrollPicker';
 import { Haptics } from '../../services/HapticFeedback';
 
@@ -10,6 +10,81 @@ interface AlarmEditorModalProps {
   onDelete?: (id: string) => void;
   onClose: () => void;
 }
+
+const AUTO_TASKS: DismissalType[] = [
+  'PUSHUP_MATH',
+  'CLICK_SHAKE',
+  'MATH',
+  'BRIGHTNESS',
+  'OBJECT_MATCH',
+];
+
+const TASK_META: Record<
+  DismissalType,
+  { label: string; desc: string; icon: React.ReactNode; bg: string; text: string; border: string }
+> = {
+  PUSHUP_MATH: {
+    label: 'Push-ups',
+    desc: '10 reps tracked with AI camera form detection',
+    icon: <Dumbbell size={18} strokeWidth={2.4} />,
+    bg: 'bg-purple-500/10',
+    text: 'text-purple-400',
+    border: 'border-purple-500/20',
+  },
+  CLICK_SHAKE: {
+    label: 'Taps & Shake',
+    desc: '100 rapid screen taps + physical phone shake',
+    icon: <Smartphone size={18} strokeWidth={2.4} />,
+    bg: 'bg-amber-500/10',
+    text: 'text-amber-400',
+    border: 'border-amber-500/20',
+  },
+  MATH: {
+    label: 'Math Puzzles',
+    desc: '3 mental arithmetic questions to activate your brain',
+    icon: <Calculator size={18} strokeWidth={2.4} />,
+    bg: 'bg-emerald-500/10',
+    text: 'text-emerald-400',
+    border: 'border-emerald-500/20',
+  },
+  BRIGHTNESS: {
+    label: 'Turn on Lights',
+    desc: 'Expose camera to room light to prove you are awake',
+    icon: <Sun size={18} strokeWidth={2.4} />,
+    bg: 'bg-yellow-500/10',
+    text: 'text-yellow-400',
+    border: 'border-yellow-500/20',
+  },
+  OBJECT_MATCH: {
+    label: 'Scan Household Object',
+    desc: 'AI object scan (mug, sink, book, plant, chair)',
+    icon: <Scan size={18} strokeWidth={2.4} />,
+    bg: 'bg-sky-500/10',
+    text: 'text-sky-400',
+    border: 'border-sky-500/20',
+  },
+  RANDOM: {
+    label: 'Random Challenge',
+    desc: 'Surprise challenge among all 5 tasks at ringing',
+    icon: <Shuffle size={18} strokeWidth={2.4} />,
+    bg: 'bg-blue-500/10',
+    text: 'text-blue-400',
+    border: 'border-blue-500/20',
+  },
+  FACE_AWAY: {
+    label: 'Taps & Shake',
+    desc: '100 rapid screen taps',
+    icon: <Smartphone size={18} strokeWidth={2.4} />,
+    bg: 'bg-amber-500/10',
+    text: 'text-amber-400',
+    border: 'border-amber-500/20',
+  },
+};
+
+const getRandomAutoTask = (current?: DismissalType): DismissalType => {
+  const choices = current ? AUTO_TASKS.filter((t) => t !== current) : AUTO_TASKS;
+  return choices[Math.floor(Math.random() * choices.length)];
+};
 
 const DAYS = [
   { label: 'S', name: 'Sun', val: 0 },
@@ -37,6 +112,12 @@ export const AlarmEditorModal: React.FC<AlarmEditorModalProps> = ({
   const [daysOfWeek, setDaysOfWeek] = useState<number[]>(
     alarm ? alarm.daysOfWeek : [0, 1, 2, 3, 4, 5, 6]
   );
+  const [assignedTask, setAssignedTask] = useState<DismissalType>(() => {
+    if (alarm?.dismissalType && AUTO_TASKS.includes(alarm.dismissalType)) {
+      return alarm.dismissalType;
+    }
+    return getRandomAutoTask();
+  });
   const pushupTarget = 10;
   const [rampDuration, setRampDuration] = useState<number>(alarm ? alarm.rampDuration : 30);
   const [preAlarmMinutes, setPreAlarmMinutes] = useState<number>(
@@ -80,7 +161,7 @@ export const AlarmEditorModal: React.FC<AlarmEditorModalProps> = ({
       time: finalTime,
       label: label.trim() || 'Alarm',
       daysOfWeek,
-      dismissalType: 'PUSHUP_MATH',
+      dismissalType: assignedTask,
       pushupTarget,
       referenceDescriptor,
       rampDuration,
@@ -284,6 +365,56 @@ export const AlarmEditorModal: React.FC<AlarmEditorModalProps> = ({
                   placeholder="e.g. Morning Rise"
                   className="w-full px-4 py-3.5 text-sm font-semibold rounded-2xl bg-theme-card border border-theme-card-border text-theme-text placeholder:text-theme-muted focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all shadow-sm"
                 />
+              </div>
+
+              {/* Auto-Assigned Wake-Up Challenge */}
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <label className="text-[10px] font-bold tracking-widest uppercase text-theme-subtext">
+                    Wake-Up Challenge
+                  </label>
+                  <span className="text-[10px] font-extrabold text-blue-500 uppercase tracking-wider">
+                    Auto-Assigned by App
+                  </span>
+                </div>
+                {(() => {
+                  const currentMeta = TASK_META[assignedTask] || TASK_META['PUSHUP_MATH'];
+                  return (
+                    <div className="p-4 rounded-2xl bg-theme-card border border-theme-card-border shadow-sm flex items-center justify-between">
+                      <div className="flex items-center gap-3.5 min-w-0 pr-2">
+                        <div
+                          className={`p-2.5 rounded-xl ${currentMeta.bg} ${currentMeta.text} border ${currentMeta.border} shrink-0`}
+                        >
+                          {currentMeta.icon}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="text-sm font-black text-theme-text truncate">
+                              {currentMeta.label}
+                            </span>
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 shrink-0">
+                              Active Task
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-theme-subtext mt-0.5 font-medium leading-snug">
+                            {currentMeta.desc}
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          Haptics.selection();
+                          setAssignedTask((prev) => getRandomAutoTask(prev));
+                        }}
+                        className="p-2.5 rounded-xl glass-pill text-theme-subtext hover:text-blue-500 press-spring transition-colors shrink-0"
+                        title="Auto-assign another task among 5 tasks"
+                      >
+                        <Shuffle size={16} />
+                      </button>
+                    </div>
+                  );
+                })()}
               </div>
 
               {/* Volume Ramp & Pre-alarm */}

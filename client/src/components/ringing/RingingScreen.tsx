@@ -58,15 +58,24 @@ const VolumeProgressBar: React.FC<VolumeProgressBarProps> = ({ rampDurationSecon
   );
 };
 
+const ALL_TASKS: DismissalType[] = [
+  'PUSHUP_MATH',
+  'CLICK_SHAKE',
+  'MATH',
+  'BRIGHTNESS',
+  'OBJECT_MATCH',
+];
+
 export const RingingScreen: React.FC<RingingScreenProps> = ({
   alarm,
   onDismissVerified,
 }) => {
   const [effectiveDismissalType] = useState<DismissalType>(() => {
-    if (alarm.dismissalType && alarm.dismissalType !== 'RANDOM') {
+    if (alarm.dismissalType && alarm.dismissalType !== 'RANDOM' && ALL_TASKS.includes(alarm.dismissalType)) {
       return alarm.dismissalType;
     }
-    return 'PUSHUP_MATH';
+    const randomIndex = Math.floor(Math.random() * ALL_TASKS.length);
+    return ALL_TASKS[randomIndex];
   });
 
   const handleAllTasksDone = React.useCallback(() => {
