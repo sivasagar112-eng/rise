@@ -171,8 +171,11 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }
               {/* Name Input Field */}
               <div className="space-y-3">
                 <div className="relative flex items-center w-full">
-                  <div className="absolute left-4 text-blue-500 pointer-events-none flex items-center justify-center">
-                    <User size={20} strokeWidth={2.4} />
+                  <div
+                    className="absolute text-blue-500 pointer-events-none flex items-center justify-center"
+                    style={{ left: '18px', zIndex: 10 }}
+                  >
+                    <User size={22} strokeWidth={2.4} />
                   </div>
                   <input
                     type="text"
@@ -187,7 +190,8 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }
                     placeholder="Enter your name"
                     maxLength={32}
                     autoFocus
-                    className="w-full pl-14 pr-4 py-4 rounded-2xl bg-theme-card border-2 border-theme-card-border text-theme-text text-lg font-black placeholder:text-theme-muted placeholder:font-normal focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/20 transition-all shadow-card"
+                    style={{ paddingLeft: '56px' }}
+                    className="w-full pr-4 py-4 rounded-2xl bg-theme-card border-2 border-theme-card-border text-theme-text text-lg font-black placeholder:text-theme-muted placeholder:font-normal focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/20 transition-all shadow-card"
                   />
                 </div>
                 {nameError && (
