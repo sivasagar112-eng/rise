@@ -260,26 +260,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     setTimeout(refreshPermissions, 1500);
   };
 
-  const [testAlarmState, setTestAlarmState] = useState<string | null>(null);
-
-  const handleTestBackgroundAlarm = async () => {
-    Haptics.medium();
-    setTestAlarmState('Scheduling…');
-    const success = await AlarmNotificationService.scheduleTestAlarm(15);
-    if (success) {
-      setTestAlarmState('Scheduled! Lock phone now');
-      alert(
-        '⏰ Test alarm scheduled to fire in 15 SECONDS!\n\nLock your phone or swipe the app from Recents right now to test.'
-      );
-    } else {
-      setTestAlarmState('Failed');
-      alert(
-        'Failed to schedule exact test alarm. Please ensure Exact Alarm permission is enabled.'
-      );
-    }
-    setTimeout(() => setTestAlarmState(null), 6000);
-  };
-
   return (
     <div className="w-full min-h-full select-none bg-theme-bg text-theme-text">
       {/* ── Top Header ── */}
@@ -487,10 +467,10 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               <CheckCircle2 size={18} className="text-emerald-400 shrink-0" />
               <div>
                 <p className="text-xs font-black text-emerald-300">
-                  All Background Permissions Ready ✓
+                  You're all set!
                 </p>
                 <p className="text-[11px] text-theme-subtext mt-0.5 leading-snug">
-                  Alarms will wake the screen and ring even when your phone is locked or asleep.
+                  Alarms will ring and wake your screen even when your phone is locked or sleeping.
                 </p>
               </div>
             </div>
@@ -608,22 +588,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             </button>
           </div>
 
-          {/* Test Background Alarm 15s */}
-          <div className="px-5 py-3.5 border-t border-theme-border/50 flex items-center justify-between bg-blue-500/5">
-            <div className="max-w-[210px]">
-              <p className="text-sm font-extrabold text-blue-400">Test Background Alarm</p>
-              <p className="text-xs text-theme-subtext mt-0.5">
-                {testAlarmState || 'Rings in 15s (lock phone to test)'}
-              </p>
-            </div>
-            <button
-              onClick={handleTestBackgroundAlarm}
-              className="flex items-center gap-1.5 px-4 py-2 rounded-2xl bg-blue-600 text-white text-xs font-black hover:bg-blue-500 press-spring shadow-lg shadow-blue-500/25"
-            >
-              <Clock size={14} />
-              <span>{testAlarmState || 'Test in 15s'}</span>
-            </button>
-          </div>
+
         </div>
       </div>
 

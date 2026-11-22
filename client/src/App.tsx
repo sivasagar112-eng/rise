@@ -312,6 +312,7 @@ export const App: React.FC = () => {
       <Header
         theme={theme}
         alarms={alarms}
+        activeTab={activeTab}
         onToggleTheme={toggleTheme}
         onOpenSettings={() => setIsSettingsOpen(true)}
         onInstantTest={() => {

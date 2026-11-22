@@ -6,7 +6,6 @@ import { UserProfile } from '../../types/alarm';
 import { ScrollPicker } from '../alarm/ScrollPicker';
 import {
   Volume2,
-  ShieldCheck,
   LogOut,
   AlertCircle,
   Camera,
@@ -464,20 +463,7 @@ export const ProfileScreen: React.FC = () => {
         </div>
       </div>
 
-      {/* ── Privacy Guarantee ── */}
-      <div className="rounded-3xl p-4.5 card-premium flex items-start space-x-3.5">
-        <div className="p-2 rounded-xl bg-blue-500/10 text-blue-500 shrink-0">
-          <ShieldCheck size={20} />
-        </div>
-        <div className="text-xs text-theme-subtext leading-relaxed">
-          <strong className="text-theme-text font-black block mb-0.5">
-            100% On-Device Privacy
-          </strong>
-          All computer vision AI processing (push-ups, lighting detection, object scanning) runs entirely on-device using local TensorFlow models.
-        </div>
-      </div>
-
-      {/* ── Edit Profile Modal ── */}
+{/* ── Edit Profile Modal ── */}
       {isEditModalOpen && (
         <div
           onClick={() => setIsEditModalOpen(false)}

@@ -1,6 +1,6 @@
 import React, { useState, useRef } from 'react';
-import { Alarm, DismissalType } from '../../types/alarm';
-import { X, Trash2, Dumbbell, Smartphone, Calculator, Sun, Scan, ArrowLeft, ArrowRight, Check } from 'lucide-react';
+import { Alarm } from '../../types/alarm';
+import { X, Trash2 } from 'lucide-react';
 import { ScrollPicker } from './ScrollPicker';
 import { Haptics } from '../../services/HapticFeedback';
 
@@ -27,8 +27,6 @@ export const AlarmEditorModal: React.FC<AlarmEditorModalProps> = ({
   onDelete,
   onClose,
 }) => {
-  const [step, setStep] = useState<'TIME' | 'TASKS'>('TIME');
-
   const initialTime = alarm ? alarm.time : '07:00';
   const [initH, initM] = initialTime.split(':').map(Number);
   const [hour12, setHour12] = useState<number>(initH % 12 === 0 ? 12 : initH % 12);
@@ -38,9 +36,6 @@ export const AlarmEditorModal: React.FC<AlarmEditorModalProps> = ({
   const [label, setLabel] = useState<string>(alarm ? alarm.label : '');
   const [daysOfWeek, setDaysOfWeek] = useState<number[]>(
     alarm ? alarm.daysOfWeek : [0, 1, 2, 3, 4, 5, 6]
-  );
-  const [dismissalType, setDismissalType] = useState<DismissalType>(
-    alarm ? alarm.dismissalType : 'PUSHUP_MATH'
   );
   const pushupTarget = 10;
   const [rampDuration, setRampDuration] = useState<number>(alarm ? alarm.rampDuration : 30);
@@ -74,16 +69,6 @@ export const AlarmEditorModal: React.FC<AlarmEditorModalProps> = ({
     onClose();
   };
 
-  const handleNextStep = () => {
-    Haptics.medium();
-    setStep('TASKS');
-  };
-
-  const handleBackStep = () => {
-    Haptics.light();
-    setStep('TIME');
-  };
-
   const handleSaveFinal = () => {
     Haptics.success();
     const h24 = period === 'PM' ? (hour12 % 12) + 12 : hour12 % 12;
@@ -95,7 +80,7 @@ export const AlarmEditorModal: React.FC<AlarmEditorModalProps> = ({
       time: finalTime,
       label: label.trim() || 'Alarm',
       daysOfWeek,
-      dismissalType,
+      dismissalType: 'PUSHUP_MATH',
       pushupTarget,
       referenceDescriptor,
       rampDuration,
@@ -145,10 +130,9 @@ export const AlarmEditorModal: React.FC<AlarmEditorModalProps> = ({
           <div className="w-12 h-1.5 rounded-full bg-theme-border opacity-70 transition-opacity hover:opacity-100" />
         </div>
 
-        {step === 'TIME' ? (
-          /* ════════════════════════════════════════════
+        {/* ════════════════════════════════════════════
              PAGE 1: SET ALARM TIME & SCHEDULE
-             ════════════════════════════════════════════ */
+             ════════════════════════════════════════════ */}
           <div className="flex flex-col flex-1">
             {/* Header */}
             <div
@@ -159,9 +143,6 @@ export const AlarmEditorModal: React.FC<AlarmEditorModalProps> = ({
               <div className="flex items-start justify-between">
                 <div>
                   <div className="flex items-center gap-2 mb-1.5">
-                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-blue-500/15 text-blue-600 dark:text-blue-400 border border-blue-500/30">
-                      Step 1 of 2
-                    </span>
                     <span className="text-[10px] font-bold tracking-widest uppercase text-theme-subtext">
                       {alarm ? 'Edit Alarm' : 'New Alarm'}
                     </span>
@@ -361,274 +342,14 @@ export const AlarmEditorModal: React.FC<AlarmEditorModalProps> = ({
                 )}
                 <button
                   type="button"
-                  onClick={handleNextStep}
+                  onClick={handleSaveFinal}
                   className="flex-1 py-4 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-sm font-black tracking-wide flex items-center justify-center gap-2 press-pop shadow-lg shadow-blue-500/30"
                 >
-                  <span>Select Wake-Up Challenge</span>
-                  <ArrowRight size={17} />
+                  <span>{alarm ? 'Save Changes' : 'Confirm & Set Alarm'}</span>
                 </button>
               </div>
             </div>
           </div>
-        ) : (
-          /* ════════════════════════════════════════════
-             PAGE 2: WAKE-UP CHALLENGE SELECTION
-             ════════════════════════════════════════════ */
-          <div className="flex flex-col flex-1">
-            {/* Header with Back button */}
-            <div className="sticky top-0 z-10 bg-theme-bg/95 backdrop-blur-xl border-b border-theme-border px-6 pt-3 pb-4">
-              <div className="flex items-start justify-between">
-                <div className="flex items-start space-x-3">
-                  <button
-                    type="button"
-                    onClick={handleBackStep}
-                    aria-label="Back to time settings"
-                    className="mt-1 w-9 h-9 flex items-center justify-center rounded-full glass-pill text-theme-subtext hover:text-theme-text press-spring transition-colors"
-                  >
-                    <ArrowLeft size={16} />
-                  </button>
-                  <div>
-                    <div className="flex items-center space-x-2 mb-1">
-                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-blue-500/15 text-blue-600 dark:text-blue-400 border border-blue-500/30">
-                        Step 2 of 2
-                      </span>
-                      <span className="text-[10px] font-bold tracking-widest uppercase text-theme-subtext">
-                        Dismissal Task
-                      </span>
-                    </div>
-                    <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-theme-text leading-none">
-                      Wake-Up Challenge
-                    </h2>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleClose}
-                  aria-label="Close"
-                  className="mt-1 w-9 h-9 flex items-center justify-center rounded-full glass-pill text-theme-subtext hover:text-theme-text press-spring transition-colors"
-                >
-                  <X size={16} />
-                </button>
-              </div>
-            </div>
-
-            {/* Body */}
-            <div className="px-6 py-5 space-y-5 animate-fade-in flex-1">
-              <p className="text-xs text-theme-subtext leading-relaxed">
-                Choose your dismissal challenge. You must complete it to silence the alarm at{' '}
-                <strong className="text-theme-text">
-                  {hour12}:{minute} {period}
-                </strong>
-                .
-              </p>
-
-              {/* Challenge Grid */}
-              <div className="grid grid-cols-2 gap-3">
-                {/* Push-ups */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    Haptics.selection();
-                    setDismissalType('PUSHUP_MATH');
-                  }}
-                  className={`p-3.5 rounded-2xl border text-left flex flex-col justify-between gap-2.5 press-spring transition-all ${
-                    dismissalType === 'PUSHUP_MATH'
-                      ? 'bg-blue-600/15 border-blue-500 shadow-lg shadow-blue-500/15 ring-1 ring-blue-500/40'
-                      : 'bg-theme-card border-theme-card-border hover:border-theme-border'
-                  }`}
-                >
-                  <div className="flex items-center justify-between w-full">
-                    <div
-                      className={`p-2 rounded-xl ${
-                        dismissalType === 'PUSHUP_MATH'
-                          ? 'bg-blue-600 text-white'
-                          : 'bg-theme-bg text-theme-subtext border border-theme-border'
-                      }`}
-                    >
-                      <Dumbbell size={18} />
-                    </div>
-                    {dismissalType === 'PUSHUP_MATH' && (
-                      <Check size={16} className="text-blue-500" />
-                    )}
-                  </div>
-                  <div>
-                    <span className="text-xs font-black text-theme-text block">Push-ups</span>
-                    <span className="text-[10px] text-theme-subtext">10 Reps • AI Camera</span>
-                  </div>
-                </button>
-
-                {/* 100 Taps & Shake */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    Haptics.selection();
-                    setDismissalType('CLICK_SHAKE');
-                  }}
-                  className={`p-3.5 rounded-2xl border text-left flex flex-col justify-between gap-2.5 press-spring transition-all ${
-                    dismissalType === 'CLICK_SHAKE'
-                      ? 'bg-blue-600/15 border-blue-500 shadow-lg shadow-blue-500/15 ring-1 ring-blue-500/40'
-                      : 'bg-theme-card border-theme-card-border hover:border-theme-border'
-                  }`}
-                >
-                  <div className="flex items-center justify-between w-full">
-                    <div
-                      className={`p-2 rounded-xl ${
-                        dismissalType === 'CLICK_SHAKE'
-                          ? 'bg-blue-600 text-white'
-                          : 'bg-theme-bg text-theme-subtext border border-theme-border'
-                      }`}
-                    >
-                      <Smartphone size={18} />
-                    </div>
-                    {dismissalType === 'CLICK_SHAKE' && (
-                      <Check size={16} className="text-blue-500" />
-                    )}
-                  </div>
-                  <div>
-                    <span className="text-xs font-black text-theme-text block">Taps & Shake</span>
-                    <span className="text-[10px] text-theme-subtext">100 Taps + Shake</span>
-                  </div>
-                </button>
-
-                {/* Math */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    Haptics.selection();
-                    setDismissalType('MATH');
-                  }}
-                  className={`p-3.5 rounded-2xl border text-left flex flex-col justify-between gap-2.5 press-spring transition-all ${
-                    dismissalType === 'MATH'
-                      ? 'bg-blue-600/15 border-blue-500 shadow-lg shadow-blue-500/15 ring-1 ring-blue-500/40'
-                      : 'bg-theme-card border-theme-card-border hover:border-theme-border'
-                  }`}
-                >
-                  <div className="flex items-center justify-between w-full">
-                    <div
-                      className={`p-2 rounded-xl ${
-                        dismissalType === 'MATH'
-                          ? 'bg-blue-600 text-white'
-                          : 'bg-theme-bg text-theme-subtext border border-theme-border'
-                      }`}
-                    >
-                      <Calculator size={18} />
-                    </div>
-                    {dismissalType === 'MATH' && <Check size={16} className="text-blue-500" />}
-                  </div>
-                  <div>
-                    <span className="text-xs font-black text-theme-text block">Math Puzzles</span>
-                    <span className="text-[10px] text-theme-subtext">3 Mental Equations</span>
-                  </div>
-                </button>
-
-                {/* Room Light */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    Haptics.selection();
-                    setDismissalType('BRIGHTNESS');
-                  }}
-                  className={`p-3.5 rounded-2xl border text-left flex flex-col justify-between gap-2.5 press-spring transition-all ${
-                    dismissalType === 'BRIGHTNESS'
-                      ? 'bg-blue-600/15 border-blue-500 shadow-lg shadow-blue-500/15 ring-1 ring-blue-500/40'
-                      : 'bg-theme-card border-theme-card-border hover:border-theme-border'
-                  }`}
-                >
-                  <div className="flex items-center justify-between w-full">
-                    <div
-                      className={`p-2 rounded-xl ${
-                        dismissalType === 'BRIGHTNESS'
-                          ? 'bg-blue-600 text-white'
-                          : 'bg-theme-bg text-theme-subtext border border-theme-border'
-                      }`}
-                    >
-                      <Sun size={18} />
-                    </div>
-                    {dismissalType === 'BRIGHTNESS' && (
-                      <Check size={16} className="text-blue-500" />
-                    )}
-                  </div>
-                  <div>
-                    <span className="text-xs font-black text-theme-text block">Turn on Lights</span>
-                    <span className="text-[10px] text-theme-subtext">Light Sensor AI</span>
-                  </div>
-                </button>
-
-                {/* Scan Object */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    Haptics.selection();
-                    setDismissalType('OBJECT_MATCH');
-                  }}
-                  className={`p-3.5 rounded-2xl border text-left flex flex-col justify-between gap-2.5 press-spring transition-all col-span-2 ${
-                    dismissalType === 'OBJECT_MATCH'
-                      ? 'bg-blue-600/15 border-blue-500 shadow-lg shadow-blue-500/15 ring-1 ring-blue-500/40'
-                      : 'bg-theme-card border-theme-card-border hover:border-theme-border'
-                  }`}
-                >
-                  <div className="flex items-center justify-between w-full">
-                    <div
-                      className={`p-2 rounded-xl ${
-                        dismissalType === 'OBJECT_MATCH'
-                          ? 'bg-blue-600 text-white'
-                          : 'bg-theme-bg text-theme-subtext border border-theme-border'
-                      }`}
-                    >
-                      <Scan size={18} />
-                    </div>
-                    {dismissalType === 'OBJECT_MATCH' && (
-                      <Check size={16} className="text-blue-500" />
-                    )}
-                  </div>
-                  <div>
-                    <span className="text-xs font-black text-theme-text block">Scan Household Object</span>
-                    <span className="text-[10px] text-theme-subtext">
-                      Camera recognition (Mug, Sink, Book, Chair)
-                    </span>
-                  </div>
-                </button>
-              </div>
-
-              {/* Dynamic Task Details */}
-              {dismissalType === 'PUSHUP_MATH' && (
-                <div className="p-4 rounded-2xl bg-theme-card border border-theme-card-border space-y-2 animate-fade-in">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <span className="text-xs font-bold text-theme-text block">Push-Up Challenge</span>
-                      <span className="text-[10px] text-theme-subtext">Fixed wake-up requirement</span>
-                    </div>
-                    <span className="px-3 py-1 rounded-xl bg-blue-600/15 border border-blue-500/30 text-blue-400 text-xs font-black">
-                      10 Push-ups
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-theme-subtext pt-1.5 border-t border-theme-border">
-                    Front camera AI tracks your real push-up form and counts exactly 10 repetitions to dismiss the alarm.
-                  </p>
-                </div>
-              )}
-
-              {/* Page 2 Action Buttons */}
-              <div className="flex items-center gap-3 pt-4 pb-2">
-                <button
-                  type="button"
-                  onClick={handleBackStep}
-                  className="px-5 py-4 rounded-2xl border border-theme-card-border bg-theme-card text-theme-subtext hover:text-theme-text press-spring text-sm font-bold transition-all flex items-center gap-2"
-                >
-                  <ArrowLeft size={16} />
-                  <span>Back</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handleSaveFinal}
-                  className="flex-1 py-4 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-sm font-black tracking-wide shadow-lg shadow-blue-500/30 press-pop transition-all"
-                >
-                  {alarm ? 'Save Changes' : 'Confirm & Set Alarm'}
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
       </div>
     </div>
   );

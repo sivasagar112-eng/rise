@@ -7,12 +7,13 @@ import { Haptics } from '../../services/HapticFeedback';
 interface HeaderProps {
   theme: 'dark' | 'light';
   alarms: Alarm[];
+  activeTab?: string;
   onToggleTheme: () => void;
   onOpenSettings: () => void;
   onInstantTest?: () => void;
 }
 
-export const Header: React.FC<HeaderProps> = ({ theme, alarms, onToggleTheme, onOpenSettings }) => {
+export const Header: React.FC<HeaderProps> = ({ theme, alarms, activeTab, onToggleTheme, onOpenSettings }) => {
   const [now, setNow] = useState(new Date());
 
   useEffect(() => {
@@ -84,33 +85,36 @@ export const Header: React.FC<HeaderProps> = ({ theme, alarms, onToggleTheme, on
         </div>
       </div>
 
-      {/* ── High-Precision Live Clock ── */}
-      <div className="mb-2">
-        <div className="flex items-baseline gap-1">
-          <span className="text-[54px] sm:text-[60px] leading-none font-black tracking-tight font-tabular text-theme-text">
-            {hours}
-          </span>
-          <span className="text-[50px] sm:text-[56px] leading-none font-bold text-blue-500 animate-colon select-none">
-            :
-          </span>
-          <span className="text-[54px] sm:text-[60px] leading-none font-black tracking-tight font-tabular text-theme-text">
-            {minutes}
-          </span>
-          <span className="ml-2.5 px-2.5 py-1 rounded-xl text-xs font-black uppercase tracking-wider bg-blue-500/10 text-blue-500 border border-blue-500/20 self-center">
-            {ampm}
-          </span>
+      {/* ── High-Precision Live Clock (Alarms tab only) ── */}
+      {activeTab !== 'PROFILE' && (
+        <div className="mb-2">
+          <div className="flex items-baseline gap-1">
+            <span className="text-[54px] sm:text-[60px] leading-none font-black tracking-tight font-tabular text-theme-text">
+              {hours}
+            </span>
+            <span className="text-[50px] sm:text-[56px] leading-none font-bold text-blue-500 animate-colon select-none">
+              :
+            </span>
+            <span className="text-[54px] sm:text-[60px] leading-none font-black tracking-tight font-tabular text-theme-text">
+              {minutes}
+            </span>
+            <span className="ml-2.5 px-2.5 py-1 rounded-xl text-xs font-black uppercase tracking-wider bg-blue-500/10 text-blue-500 border border-blue-500/20 self-center">
+              {ampm}
+            </span>
+          </div>
+
+          <p className="text-xs font-semibold uppercase tracking-wider text-theme-subtext mt-2 flex items-center gap-1.5">
+            <span>{dateStr}</span>
+          </p>
         </div>
+      )}
 
-        <p className="text-xs font-semibold uppercase tracking-wider text-theme-subtext mt-2 flex items-center gap-1.5">
-          <span>{dateStr}</span>
-        </p>
-      </div>
-
-      {/* ── Dynamic Next Alarm Pill ── */}
-      <div className="mt-4">
-        <div
-          onClick={() => Haptics.tick()}
-          className={`
+      {/* ── Dynamic Next Alarm Pill (Alarms tab only) ── */}
+      {activeTab !== 'PROFILE' && (
+        <div className="mt-4">
+          <div
+            onClick={() => Haptics.tick()}
+            className={`
             inline-flex items-center gap-2.5 px-3.5 py-2 rounded-full text-xs font-semibold
             transition-all duration-300 select-none cursor-pointer press-spring
             ${
@@ -119,22 +123,23 @@ export const Header: React.FC<HeaderProps> = ({ theme, alarms, onToggleTheme, on
                 : 'glass-pill text-theme-subtext'
             }
           `}
-        >
-          {hasAlarms ? (
-            <span className="relative flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-            </span>
-          ) : (
-            <BellOff size={13} className="text-theme-muted" />
-          )}
+          >
+            {hasAlarms ? (
+              <span className="relative flex h-2 w-2">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+              </span>
+            ) : (
+              <BellOff size={13} className="text-theme-muted" />
+            )}
 
-          <div className="flex items-center gap-1.5">
-            {hasAlarms && <Bell size={12} className="text-blue-500" />}
-            <span className="tracking-tight">{subtitle}</span>
+            <div className="flex items-center gap-1.5">
+              {hasAlarms && <Bell size={12} className="text-blue-500" />}
+              <span className="tracking-tight">{subtitle}</span>
+            </div>
           </div>
         </div>
-      </div>
+      )}
     </header>
   );
 };
