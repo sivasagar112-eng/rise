@@ -15,9 +15,10 @@ export class StorageService {
       const data = localStorage.getItem(STORAGE_KEYS.ALARMS);
       if (data !== null) {
         const alarms: Alarm[] = JSON.parse(data);
+        const validTasks = ['PUSHUP_MATH', 'CLICK_SHAKE', 'MATH', 'BRIGHTNESS', 'OBJECT_MATCH'];
         return alarms.map((a) => ({
           ...a,
-          dismissalType: (!a.dismissalType || a.dismissalType === 'RANDOM') ? 'PUSHUP_MATH' : a.dismissalType,
+          dismissalType: (a.dismissalType && validTasks.includes(a.dismissalType)) ? a.dismissalType : 'PUSHUP_MATH',
           pushupTarget: 10,
         }));
       }

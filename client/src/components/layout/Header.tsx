@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { Settings, Sun, Moon, Bell, BellOff } from 'lucide-react';
 import { Alarm } from '../../types/alarm';
 import { getNextUpcomingAlarmCountdown } from '../../utils/timeFormat';
@@ -13,36 +13,45 @@ interface HeaderProps {
   onInstantTest?: () => void;
 }
 
-export const Header: React.FC<HeaderProps> = ({ theme, alarms, activeTab, onToggleTheme, onOpenSettings }) => {
-  const [now, setNow] = useState(new Date());
+export const Header: React.FC<HeaderProps> = React.memo(({ theme, alarms, activeTab, onToggleTheme, onOpenSettings }) => {
+  const [now, setNow] = useState(() => new Date());
 
+  // Only run the clock update interval when on the alarms tab (O(1) CPU when on profile)
   useEffect(() => {
+    if (activeTab === 'PROFILE') return;
     const id = setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(id);
-  }, []);
+  }, [activeTab]);
 
   const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true });
   const [timePart = '', ampm = ''] = timeStr.split(' ');
   const [hours = '12', minutes = '00'] = timePart.split(':');
 
-  const dateStr = now.toLocaleDateString([], {
-    weekday: 'long',
-    month: 'short',
-    day: 'numeric',
-  });
+  const dateStr = useMemo(() => {
+    return now.toLocaleDateString([], {
+      weekday: 'long',
+      month: 'short',
+      day: 'numeric',
+    });
+  }, [now.getDate(), now.getMonth(), now.getDay()]);
 
-  const subtitle = getNextUpcomingAlarmCountdown(alarms) ?? 'No alarms active';
-  const hasAlarms = alarms.some((a) => a.isEnabled);
+  // Recalculate countdown once per minute or when alarms change (60x time complexity reduction)
+  const minuteEpoch = Math.floor(now.getTime() / 60000);
+  const subtitle = useMemo(
+    () => getNextUpcomingAlarmCountdown(alarms) ?? 'No alarms active',
+    [alarms, minuteEpoch]
+  );
+  const hasAlarms = useMemo(() => alarms.some((a) => a.isEnabled), [alarms]);
 
-  const handleToggleTheme = () => {
+  const handleToggleTheme = useCallback(() => {
     Haptics.selection();
     onToggleTheme();
-  };
+  }, [onToggleTheme]);
 
-  const handleOpenSettings = () => {
+  const handleOpenSettings = useCallback(() => {
     Haptics.light();
     onOpenSettings();
-  };
+  }, [onOpenSettings]);
 
   return (
     <header className="w-full pt-7 pb-4 px-6 select-none relative z-10 animate-fade-in">
@@ -142,4 +151,4 @@ export const Header: React.FC<HeaderProps> = ({ theme, alarms, activeTab, onTogg
       )}
     </header>
   );
-};
+});

@@ -167,53 +167,51 @@ export const App: React.FC = () => {
     }
   }, []);
 
-  // Alarm CRUD
-  const handleToggleAlarm = async (id: string) => {
-    let justEnabledAlarm: Alarm | undefined;
-    const updated = alarms.map((a) => {
-      if (a.id === id) {
-        const nextState = !a.isEnabled;
-        const updatedAlarm = { ...a, isEnabled: nextState };
-        if (nextState) {
-          justEnabledAlarm = updatedAlarm;
+  // Alarm CRUD (Memoized callbacks for O(1) renders)
+  const handleToggleAlarm = React.useCallback(async (id: string) => {
+    setAlarms((prevAlarms) => {
+      let justEnabledAlarm: Alarm | undefined;
+      const updated = prevAlarms.map((a) => {
+        if (a.id === id) {
+          const nextState = !a.isEnabled;
+          const updatedAlarm = { ...a, isEnabled: nextState };
+          if (nextState) {
+            justEnabledAlarm = updatedAlarm;
+          }
+          return updatedAlarm;
         }
-        return updatedAlarm;
+        return a;
+      });
+      StorageService.saveAlarms(updated);
+
+      if (justEnabledAlarm) {
+        clearDismissal(justEnabledAlarm.id);
+        const { formattedText } = getTimeUntilAlarm(
+          justEnabledAlarm.time,
+          justEnabledAlarm.daysOfWeek
+        );
+        showToast(formattedText, 'clock');
       }
-      return a;
+
+      const user = StorageService.getUser();
+      if (user?.token) {
+        api.toggleAlarm(id).catch(() => {});
+      }
+
+      return updated;
     });
-    setAlarms(updated);
-    StorageService.saveAlarms(updated);
+  }, [clearDismissal, showToast]);
 
-    if (justEnabledAlarm) {
-      clearDismissal(justEnabledAlarm.id);
-      const { formattedText } = getTimeUntilAlarm(
-        justEnabledAlarm.time,
-        justEnabledAlarm.daysOfWeek
-      );
-      showToast(formattedText, 'clock');
-    }
-
-    const user = StorageService.getUser();
-    if (user?.token) {
-      api.toggleAlarm(id).catch(() => {});
-    }
-  };
-
-  const handleSaveAlarm = async (alarm: Alarm) => {
-    // Clear any past dismissal so updated alarm rings cleanly
+  const handleSaveAlarm = React.useCallback(async (alarm: Alarm) => {
     if (alarm.isEnabled) {
       clearDismissal(alarm.id);
     }
 
-    // Update localStorage first
     const updatedAlarms = StorageService.addOrUpdateAlarm(alarm);
-    
-    // Force React state update with the definitive localStorage version
-    setAlarms([...updatedAlarms]);
+    setAlarms(updatedAlarms);
     setIsEditorOpen(false);
     setEditingAlarm(null);
 
-    // If saved alarm is enabled, show the "Next alarm in X minutes" toast matching screenshot
     if (alarm.isEnabled) {
       const { formattedText } = getTimeUntilAlarm(alarm.time, alarm.daysOfWeek);
       showToast(formattedText, 'clock');
@@ -222,7 +220,7 @@ export const App: React.FC = () => {
     const user = StorageService.getUser();
     if (user?.token) {
       try {
-        const existing = alarms.find((a) => a.id === alarm.id);
+        const existing = updatedAlarms.find((a) => a.id === alarm.id);
         if (existing) {
           await api.updateAlarm(alarm.id, alarm);
         } else {
@@ -232,9 +230,9 @@ export const App: React.FC = () => {
         console.warn('Alarm cloud sync error:', e);
       }
     }
-  };
+  }, [clearDismissal, showToast]);
 
-  const handleDeleteAlarm = async (id: string) => {
+  const handleDeleteAlarm = React.useCallback(async (id: string) => {
     const updated = StorageService.deleteAlarm(id);
     setAlarms(updated);
     setIsEditorOpen(false);
@@ -244,7 +242,7 @@ export const App: React.FC = () => {
     if (user?.token) {
       api.deleteAlarm(id).catch(() => {});
     }
-  };
+  }, []);
 
   // Ringing & Dismissal Verification
   const handleDismissVerified = React.useCallback(async () => {

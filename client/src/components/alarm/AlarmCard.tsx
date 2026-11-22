@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { Alarm } from '../../types/alarm';
 import { Trash2, Dumbbell, Smartphone, Calculator, Sun, Scan } from 'lucide-react';
@@ -55,16 +55,16 @@ const taskMeta: Record<
   },
 };
 
-export const AlarmCard: React.FC<AlarmCardProps> = ({ alarm, onToggle, onEdit, onDelete }) => {
+export const AlarmCard: React.FC<AlarmCardProps> = React.memo(({ alarm, onToggle, onEdit, onDelete }) => {
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [pressed, setPressed] = useState(false);
   const longPressTimerRef = useRef<NodeJS.Timeout | null>(null);
   const isLongPressRef = useRef(false);
   const touchStartPosRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
 
-  const { timeStr, period } = formatTime12h(alarm.time);
+  const { timeStr, period } = useMemo(() => formatTime12h(alarm.time), [alarm.time]);
 
-  const getSubtitle = () => {
+  const subtitle = useMemo(() => {
     if (alarm.daysOfWeek.length === 0) return 'Ring once';
     if (alarm.daysOfWeek.length === 7) return 'Every day';
     if (alarm.daysOfWeek.length === 5 && [1, 2, 3, 4, 5].every((d) => alarm.daysOfWeek.includes(d)))
@@ -72,7 +72,7 @@ export const AlarmCard: React.FC<AlarmCardProps> = ({ alarm, onToggle, onEdit, o
     if (alarm.daysOfWeek.length === 2 && [0, 6].every((d) => alarm.daysOfWeek.includes(d)))
       return 'Weekends';
     return alarm.daysOfWeek.map((d) => DAYS_SHORT[d]).join(', ');
-  };
+  }, [alarm.daysOfWeek]);
 
   const task = taskMeta[alarm.dismissalType] ?? taskMeta['PUSHUP_MATH'];
 
@@ -189,7 +189,7 @@ export const AlarmCard: React.FC<AlarmCardProps> = ({ alarm, onToggle, onEdit, o
                 </span>
               )}
 
-              <span className="text-xs text-theme-subtext font-medium">{getSubtitle()}</span>
+              <span className="text-xs text-theme-subtext font-medium">{subtitle}</span>
 
               <div
                 className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border transition-colors ${task.bg} ${task.text} ${task.border}`}
@@ -277,4 +277,4 @@ export const AlarmCard: React.FC<AlarmCardProps> = ({ alarm, onToggle, onEdit, o
         )}
     </>
   );
-};
+});
