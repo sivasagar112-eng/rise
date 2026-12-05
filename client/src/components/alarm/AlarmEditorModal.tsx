@@ -3,6 +3,7 @@ import { Alarm, DismissalType } from '../../types/alarm';
 import { X, Trash2, Dumbbell, Smartphone, Calculator, Sun, Scan, Shuffle } from 'lucide-react';
 import { ScrollPicker } from './ScrollPicker';
 import { Haptics } from '../../services/HapticFeedback';
+import { pickRandomAutoTask, recordLastAssignedTask } from '../../utils/taskRandomizer';
 
 interface AlarmEditorModalProps {
   alarm?: Alarm | null;
@@ -10,14 +11,6 @@ interface AlarmEditorModalProps {
   onDelete?: (id: string) => void;
   onClose: () => void;
 }
-
-const AUTO_TASKS: DismissalType[] = [
-  'PUSHUP_MATH',
-  'CLICK_SHAKE',
-  'MATH',
-  'BRIGHTNESS',
-  'OBJECT_MATCH',
-];
 
 const TASK_META: Record<
   DismissalType,
@@ -81,11 +74,6 @@ const TASK_META: Record<
   },
 };
 
-const getRandomAutoTask = (current?: DismissalType): DismissalType => {
-  const choices = current ? AUTO_TASKS.filter((t) => t !== current) : AUTO_TASKS;
-  return choices[Math.floor(Math.random() * choices.length)];
-};
-
 const DAYS = [
   { label: 'S', name: 'Sun', val: 0 },
   { label: 'M', name: 'Mon', val: 1 },
@@ -112,12 +100,9 @@ export const AlarmEditorModal: React.FC<AlarmEditorModalProps> = ({
   const [daysOfWeek, setDaysOfWeek] = useState<number[]>(
     alarm ? alarm.daysOfWeek : [0, 1, 2, 3, 4, 5, 6]
   );
-  const [assignedTask, setAssignedTask] = useState<DismissalType>(() => {
-    if (alarm?.dismissalType && AUTO_TASKS.includes(alarm.dismissalType)) {
-      return alarm.dismissalType;
-    }
-    return getRandomAutoTask();
-  });
+  const [assignedTask, setAssignedTask] = useState<DismissalType>(() =>
+    pickRandomAutoTask(alarm?.dismissalType, false)
+  );
   const pushupTarget = 10;
   const [rampDuration, setRampDuration] = useState<number>(alarm ? alarm.rampDuration : 30);
   const [preAlarmMinutes, setPreAlarmMinutes] = useState<number>(
@@ -152,6 +137,7 @@ export const AlarmEditorModal: React.FC<AlarmEditorModalProps> = ({
 
   const handleSaveFinal = () => {
     Haptics.success();
+    recordLastAssignedTask(assignedTask);
     const h24 = period === 'PM' ? (hour12 % 12) + 12 : hour12 % 12;
     const parsedMinute = Math.max(0, Math.min(59, parseInt(minute, 10) || 0));
     const finalTime = `${String(h24).padStart(2, '0')}:${String(parsedMinute).padStart(2, '0')}`;
@@ -405,7 +391,7 @@ export const AlarmEditorModal: React.FC<AlarmEditorModalProps> = ({
                         type="button"
                         onClick={() => {
                           Haptics.selection();
-                          setAssignedTask((prev) => getRandomAutoTask(prev));
+                          setAssignedTask((prev) => pickRandomAutoTask(prev, false));
                         }}
                         className="p-2.5 rounded-xl glass-pill text-theme-subtext hover:text-blue-500 press-spring transition-colors shrink-0"
                         title="Auto-assign another task among 5 tasks"

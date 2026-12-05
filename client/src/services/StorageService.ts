@@ -1,4 +1,5 @@
 import { Alarm, WakeLogItem, UserProfile } from '../types/alarm';
+import { isConcreteAutoTask, pickRandomAutoTask } from '../utils/taskRandomizer';
 
 const STORAGE_KEYS = {
   ALARMS: 'rise_alarms_v1',
@@ -15,10 +16,9 @@ export class StorageService {
       const data = localStorage.getItem(STORAGE_KEYS.ALARMS);
       if (data !== null) {
         const alarms: Alarm[] = JSON.parse(data);
-        const validTasks = ['PUSHUP_MATH', 'CLICK_SHAKE', 'MATH', 'BRIGHTNESS', 'OBJECT_MATCH'];
         return alarms.map((a) => ({
           ...a,
-          dismissalType: (a.dismissalType && validTasks.includes(a.dismissalType)) ? a.dismissalType : 'PUSHUP_MATH',
+          dismissalType: isConcreteAutoTask(a.dismissalType) ? a.dismissalType : pickRandomAutoTask(),
           pushupTarget: 10,
         }));
       }

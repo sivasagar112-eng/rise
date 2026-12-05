@@ -192,8 +192,8 @@ public class MainActivity extends BridgeActivity {
         }
 
         if (dismissalType == null || dismissalType.trim().isEmpty() || "RANDOM".equalsIgnoreCase(dismissalType)) {
-            dismissalType = "PUSHUP_MATH";
-            Log.d(TAG, "handleAlarmIntent: fallback dismissalType resolved to primary pushup task: " + dismissalType);
+            dismissalType = AlarmTriggerHandler.pickRandomTask();
+            Log.d(TAG, "handleAlarmIntent: fallback dismissalType resolved randomly to: " + dismissalType);
         }
         if (pushupTarget <= 0) {
             Log.w(TAG, "handleAlarmIntent: pushupTarget <= 0, defaulting to 10");

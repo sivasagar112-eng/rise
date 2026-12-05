@@ -9,6 +9,7 @@ import { ObjectMatchCameraView } from '../dismissal/ObjectMatchCameraView';
 import { Bell, Volume2, Sparkles } from 'lucide-react';
 import { formatTime12h } from '../../utils/timeFormat';
 import { Haptics } from '../../services/HapticFeedback';
+import { isConcreteAutoTask, pickRandomAutoTask } from '../../utils/taskRandomizer';
 
 interface RingingScreenProps {
   alarm: Alarm;
@@ -58,24 +59,15 @@ const VolumeProgressBar: React.FC<VolumeProgressBarProps> = ({ rampDurationSecon
   );
 };
 
-const ALL_TASKS: DismissalType[] = [
-  'PUSHUP_MATH',
-  'CLICK_SHAKE',
-  'MATH',
-  'BRIGHTNESS',
-  'OBJECT_MATCH',
-];
-
 export const RingingScreen: React.FC<RingingScreenProps> = ({
   alarm,
   onDismissVerified,
 }) => {
   const [effectiveDismissalType] = useState<DismissalType>(() => {
-    if (alarm.dismissalType && alarm.dismissalType !== 'RANDOM' && ALL_TASKS.includes(alarm.dismissalType)) {
+    if (alarm.dismissalType && alarm.dismissalType !== 'RANDOM' && isConcreteAutoTask(alarm.dismissalType)) {
       return alarm.dismissalType;
     }
-    const randomIndex = Math.floor(Math.random() * ALL_TASKS.length);
-    return ALL_TASKS[randomIndex];
+    return pickRandomAutoTask();
   });
 
   const handleAllTasksDone = React.useCallback(() => {

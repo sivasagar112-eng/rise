@@ -18,6 +18,7 @@ import { Haptics } from './services/HapticFeedback';
 import { App as CapApp } from '@capacitor/app';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { OnboardingScreen } from './components/onboarding/OnboardingScreen';
+import { pickRandomAutoTask } from './utils/taskRandomizer';
 
 // Lazy-load heavy screens to make initial app launch near instantaneous
 const AlarmEditorModal = lazy(() => import('./components/alarm/AlarmEditorModal').then((m) => ({ default: m.AlarmEditorModal })));
@@ -174,7 +175,11 @@ export const App: React.FC = () => {
       const updated = prevAlarms.map((a) => {
         if (a.id === id) {
           const nextState = !a.isEnabled;
-          const updatedAlarm = { ...a, isEnabled: nextState };
+          const updatedAlarm: Alarm = {
+            ...a,
+            isEnabled: nextState,
+            dismissalType: nextState ? pickRandomAutoTask(a.dismissalType) : a.dismissalType,
+          };
           if (nextState) {
             justEnabledAlarm = updatedAlarm;
           }
@@ -271,10 +276,13 @@ export const App: React.FC = () => {
       setAlarms(updatedAlarms);
       StorageService.saveAlarms(updatedAlarms);
     } else {
-      // Repeating alarm: keep it enabled and re-sync to schedule next occurrence
-      // Force re-sync by creating a new array reference
-      const currentAlarms = StorageService.getAlarms();
-      setAlarms([...currentAlarms]);
+      // Repeating alarm: keep it enabled and assign a fresh random task for the next occurrence
+      const nextTask = pickRandomAutoTask(alarm.dismissalType);
+      const updatedAlarms = alarms.map((a) =>
+        a.id === alarm.id ? { ...a, dismissalType: nextTask } : a
+      );
+      setAlarms(updatedAlarms);
+      StorageService.saveAlarms(updatedAlarms);
     }
 
     const user = StorageService.getUser();
@@ -319,7 +327,7 @@ export const App: React.FC = () => {
             time: '07:00',
             label: 'Test Wake-Up',
             daysOfWeek: [],
-            dismissalType: 'PUSHUP_MATH',
+            dismissalType: pickRandomAutoTask(),
             pushupTarget: 10,
             referenceDescriptor: null,
             rampDuration: 20,

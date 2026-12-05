@@ -34,6 +34,18 @@ public class AlarmTriggerHandler {
     private static final String TAG = "AlarmTriggerHandler";
     public static final String NOTIFICATION_CHANNEL_ID = "rise_alarm_channel_v3";
     public static final int NOTIFICATION_ID = 999999;
+    private static final String[] AUTO_TASKS = {
+        "PUSHUP_MATH",
+        "CLICK_SHAKE",
+        "MATH",
+        "BRIGHTNESS",
+        "OBJECT_MATCH"
+    };
+
+    public static String pickRandomTask() {
+        int idx = java.util.concurrent.ThreadLocalRandom.current().nextInt(AUTO_TASKS.length);
+        return AUTO_TASKS[idx];
+    }
 
     private static PowerManager.WakeLock cpuWakeLock;
     private static PowerManager.WakeLock screenWakeLock;
@@ -316,10 +328,10 @@ public class AlarmTriggerHandler {
             return;
         }
 
-        // Handle task config defaults: Default to Rise's signature PUSHUP_MATH task
+        // Handle task config defaults: pick randomly across all 5 tasks if missing or RANDOM
         if (dismissalType == null || dismissalType.trim().isEmpty() || "RANDOM".equalsIgnoreCase(dismissalType)) {
-            dismissalType = "PUSHUP_MATH";
-            Log.d(TAG, "Assigned primary pushup task for alarm " + alarmId + ": " + dismissalType);
+            dismissalType = pickRandomTask();
+            Log.d(TAG, "Assigned random task for alarm " + alarmId + ": " + dismissalType);
         }
         if (pushupTarget <= 0) {
             Log.w(TAG, "pushupTarget invalid (" + pushupTarget + ") for alarm " + alarmId + ", defaulting to 5");

@@ -4,19 +4,7 @@ import { Alarm, DismissalType } from '../types/alarm';
 import { synth } from '../services/WebAudioSynth';
 import { AlarmNotificationService, AlarmSchedulerNative } from '../services/AlarmNotificationService';
 import { StorageService } from '../services/StorageService';
-
-const TASK_POOL: DismissalType[] = [
-  'PUSHUP_MATH',
-  'CLICK_SHAKE',
-  'BRIGHTNESS',
-  'OBJECT_MATCH',
-  'MATH',
-];
-
-function getRandomDismissalTask(): DismissalType {
-  const index = Math.floor(Math.random() * TASK_POOL.length);
-  return TASK_POOL[index];
-}
+import { isConcreteAutoTask, pickRandomAutoTask } from '../utils/taskRandomizer';
 
 interface UseAlarmSchedulerProps {
   alarms: Alarm[];
@@ -59,12 +47,12 @@ export function useAlarmScheduler({ alarms, onAlarmTrigger }: UseAlarmSchedulerP
     // CRITICAL: Determine concrete dismissal task once.
     // If native already assigned a task for the notification, WE MUST USE THE EXACT SAME TASK.
     let runtimeDismissal: DismissalType;
-    if (nativeDismissalType && nativeDismissalType !== 'RANDOM') {
-      runtimeDismissal = nativeDismissalType as DismissalType;
-    } else if (alarm.dismissalType && alarm.dismissalType !== 'RANDOM') {
+    if (nativeDismissalType && nativeDismissalType !== 'RANDOM' && isConcreteAutoTask(nativeDismissalType)) {
+      runtimeDismissal = nativeDismissalType;
+    } else if (alarm.dismissalType && alarm.dismissalType !== 'RANDOM' && isConcreteAutoTask(alarm.dismissalType)) {
       runtimeDismissal = alarm.dismissalType;
     } else {
-      runtimeDismissal = getRandomDismissalTask();
+      runtimeDismissal = pickRandomAutoTask();
     }
 
     const runtimeAlarm: Alarm = {
@@ -126,7 +114,7 @@ export function useAlarmScheduler({ alarms, onAlarmTrigger }: UseAlarmSchedulerP
           time: triggerData.alarmTime || '07:00',
           label: triggerData.alarmLabel || 'Rise Alarm',
           daysOfWeek: [],
-          dismissalType: triggerData.dismissalType || 'PUSHUP_MATH',
+          dismissalType: triggerData.dismissalType || pickRandomAutoTask(),
           pushupTarget: triggerData.pushupTarget || 10,
           referenceDescriptor: null,
           rampDuration: triggerData.rampDuration || 30,
@@ -251,7 +239,7 @@ export function useAlarmScheduler({ alarms, onAlarmTrigger }: UseAlarmSchedulerP
       time: '12:00',
       label: 'Test Wake-Up',
       daysOfWeek: [0, 1, 2, 3, 4, 5, 6],
-      dismissalType: 'PUSHUP_MATH',
+      dismissalType: pickRandomAutoTask(),
       pushupTarget: 10,
       referenceDescriptor: null,
       rampDuration: 20,
