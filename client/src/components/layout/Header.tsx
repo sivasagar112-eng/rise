@@ -1,154 +1,155 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { Settings, Sun, Moon, Bell, BellOff } from 'lucide-react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { SlidersHorizontal, Plus } from 'lucide-react';
 import { Alarm } from '../../types/alarm';
-import { getNextUpcomingAlarmCountdown } from '../../utils/timeFormat';
-import { Haptics } from '../../services/HapticFeedback';
+import { getTimeUntilAlarm } from '../../utils/timeFormat';
+import { TabType } from './BottomNav';
 
 interface HeaderProps {
-  theme: 'dark' | 'light';
-  alarms: Alarm[];
-  activeTab?: string;
-  onToggleTheme: () => void;
+  alarms?: Alarm[];
+  hasAlarms?: boolean;
+  subtitle?: string;
+  activeTab?: TabType;
+  theme?: 'dark' | 'light';
+  onToggleTheme?: () => void;
   onOpenSettings: () => void;
+  onNewAlarm?: () => void;
   onInstantTest?: () => void;
 }
 
-export const Header: React.FC<HeaderProps> = React.memo(({ theme, alarms, activeTab, onToggleTheme, onOpenSettings }) => {
-  const [now, setNow] = useState(() => new Date());
+function formatCompactCountdown(alarms: Alarm[]): string | null {
+  const enabled = alarms.filter((a) => a.isEnabled);
+  if (enabled.length === 0) return null;
 
-  // Only run the clock update interval when on the alarms tab (O(1) CPU when on profile)
+  let minTotalMinutes = Infinity;
+  for (const alarm of enabled) {
+    const { totalMinutes } = getTimeUntilAlarm(alarm.time, alarm.daysOfWeek);
+    if (totalMinutes < minTotalMinutes) {
+      minTotalMinutes = totalMinutes;
+    }
+  }
+  if (!Number.isFinite(minTotalMinutes)) return null;
+
+  const days = Math.floor(minTotalMinutes / (60 * 24));
+  const hours = Math.floor((minTotalMinutes % (60 * 24)) / 60);
+  const mins = minTotalMinutes % 60;
+
+  if (days > 0) {
+    return hours > 0 ? `Ring in ${days}d ${hours}h` : `Ring in ${days}d`;
+  }
+  if (hours > 0) {
+    return mins > 0 ? `Ring in ${hours}h ${mins}m` : `Ring in ${hours}h`;
+  }
+  return `Ring in ${mins}m`;
+}
+
+export const Header: React.FC<HeaderProps> = ({
+  alarms = [],
+  hasAlarms,
+  subtitle,
+  activeTab,
+  onOpenSettings,
+  onNewAlarm,
+}) => {
+  const [now, setNow] = useState(new Date());
+
   useEffect(() => {
     if (activeTab === 'PROFILE') return;
-    const id = setInterval(() => setNow(new Date()), 1000);
-    return () => clearInterval(id);
+    setNow(new Date());
+    const timer = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(timer);
   }, [activeTab]);
 
-  const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true });
-  const [timePart = '', ampm = ''] = timeStr.split(' ');
-  const [hours = '12', minutes = '00'] = timePart.split(':');
+  const rawHours = now.getHours();
+  const ampm = rawHours >= 12 ? 'PM' : 'AM';
+  const hours12 = rawHours % 12 === 0 ? 12 : rawHours % 12;
+  const hoursStr = String(hours12).padStart(2, '0');
+  const minutesStr = String(now.getMinutes()).padStart(2, '0');
+  const dateStr = now.toLocaleDateString('en-US', {
+    weekday: 'long',
+    month: 'short',
+    day: 'numeric',
+  });
 
-  const dateStr = useMemo(() => {
-    return now.toLocaleDateString([], {
-      weekday: 'long',
-      month: 'short',
-      day: 'numeric',
-    });
-  }, [now.getDate(), now.getMonth(), now.getDay()]);
-
-  // Recalculate countdown once per minute or when alarms change (60x time complexity reduction)
-  const minuteEpoch = Math.floor(now.getTime() / 60000);
-  const subtitle = useMemo(
-    () => getNextUpcomingAlarmCountdown(alarms) ?? 'No alarms active',
-    [alarms, minuteEpoch]
+  const compactCountdown = useMemo(
+    () => (alarms.length > 0 ? formatCompactCountdown(alarms) : null),
+    // Re-evaluate as minute changes or alarms array updates
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [alarms, minutesStr, hoursStr]
   );
-  const hasAlarms = useMemo(() => alarms.some((a) => a.isEnabled), [alarms]);
 
-  const handleToggleTheme = useCallback(() => {
-    Haptics.selection();
-    onToggleTheme();
-  }, [onToggleTheme]);
-
-  const handleOpenSettings = useCallback(() => {
-    Haptics.light();
-    onOpenSettings();
-  }, [onOpenSettings]);
+  const anyAlarmsExist = hasAlarms ?? alarms.length > 0;
+  const displayCountdown = compactCountdown || subtitle;
+  const isAlarmCountingDown = Boolean(
+    displayCountdown &&
+      displayCountdown !== 'All alarms off' &&
+      displayCountdown !== 'No alarms active'
+  );
+  const pillText = !anyAlarmsExist
+    ? 'No alarms set'
+    : isAlarmCountingDown
+      ? displayCountdown
+      : 'No alarms active';
 
   return (
-    <header className="w-full pt-7 pb-4 px-6 select-none relative z-10 animate-fade-in">
-      {/* ── Top Action Bar ── */}
-      <div className="flex justify-between items-center mb-6">
-        {/* Brand Wordmark: Bold & Prominent */}
-        <div>
-          <span className="text-2xl sm:text-[28px] font-black tracking-tight text-theme-text">
-            Rise
-          </span>
-        </div>
+    <>
+      {/* Top App Shell Header */}
+      <header className="px-page-margin pt-[max(20px,env(safe-area-inset-top))] pb-gutter-md flex items-center justify-between">
+        <span className="font-headline text-title-lg text-m3-text tracking-tight">
+          Rise
+        </span>
 
-        {/* Action Controls */}
-        <div className="flex items-center gap-2.5">
-          {/* Theme Toggle Button */}
+        <div className="flex items-center gap-gutter-sm">
           <button
-            onClick={handleToggleTheme}
-            aria-label="Toggle theme"
-            className="w-10 h-10 rounded-2xl flex items-center justify-center
-                       glass-pill press-spring
-                       hover:scale-105 transition-all duration-200"
+            type="button"
+            onClick={onOpenSettings}
+            aria-label="Open preferences"
+            className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-m3-header-btn text-m3-text transition-colors duration-state-change ease-state-change hover:bg-m3-surface-high active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-m3-primary-btn"
           >
-            {theme === 'dark' ? (
-              <Sun size={18} className="text-amber-400 drop-shadow-[0_0_8px_rgba(251,191,36,0.4)]" />
-            ) : (
-              <Moon size={18} className="text-indigo-600" />
-            )}
+            <SlidersHorizontal className="w-[18px] h-[18px]" strokeWidth={2} aria-hidden="true" />
           </button>
 
-          {/* Settings Button */}
-          <button
-            onClick={handleOpenSettings}
-            aria-label="Open settings"
-            className="w-10 h-10 rounded-2xl flex items-center justify-center
-                       glass-pill press-spring
-                       hover:scale-105 transition-all duration-200"
-          >
-            <Settings size={18} className="text-theme-subtext hover:text-theme-text transition-colors" />
-          </button>
+          {onNewAlarm && (
+            <button
+              type="button"
+              onClick={onNewAlarm}
+              aria-label="Add new alarm"
+              className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-m3-primary-btn text-m3-on-primary-btn transition-colors duration-state-change ease-state-change hover:bg-m3-primary-btn-hover active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-m3-primary-btn"
+            >
+              <Plus className="w-5 h-5" strokeWidth={2.25} aria-hidden="true" />
+            </button>
+          )}
         </div>
-      </div>
+      </header>
 
-      {/* ── High-Precision Live Clock (Alarms tab only) ── */}
+      {/* Editorial Hero Clock & Next-Alarm Countdown */}
       {activeTab !== 'PROFILE' && (
-        <div className="mb-2">
-          <div className="flex items-baseline gap-1">
-            <span className="text-[54px] sm:text-[60px] leading-none font-black tracking-tight font-tabular text-theme-text">
-              {hours}
-            </span>
-            <span className="text-[50px] sm:text-[56px] leading-none font-bold text-blue-500 animate-colon select-none">
-              :
-            </span>
-            <span className="text-[54px] sm:text-[60px] leading-none font-black tracking-tight font-tabular text-theme-text">
-              {minutes}
-            </span>
-            <span className="ml-2.5 px-2.5 py-1 rounded-xl text-xs font-black uppercase tracking-wider bg-blue-500/10 text-blue-500 border border-blue-500/20 self-center">
-              {ampm}
-            </span>
-          </div>
-
-          <p className="text-xs font-semibold uppercase tracking-wider text-theme-subtext mt-2 flex items-center gap-1.5">
-            <span>{dateStr}</span>
-          </p>
-        </div>
-      )}
-
-      {/* ── Dynamic Next Alarm Pill (Alarms tab only) ── */}
-      {activeTab !== 'PROFILE' && (
-        <div className="mt-4">
-          <div
-            onClick={() => Haptics.tick()}
-            className={`
-            inline-flex items-center gap-2.5 px-3.5 py-2 rounded-full text-xs font-semibold
-            transition-all duration-300 select-none cursor-pointer press-spring
-            ${
-              hasAlarms
-                ? 'bg-blue-500/10 text-blue-500 border border-blue-500/25 shadow-sm shadow-blue-500/10'
-                : 'glass-pill text-theme-subtext'
-            }
-          `}
-          >
-            {hasAlarms ? (
-              <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-              </span>
-            ) : (
-              <BellOff size={13} className="text-theme-muted" />
-            )}
-
-            <div className="flex items-center gap-1.5">
-              {hasAlarms && <Bell size={12} className="text-blue-500" />}
-              <span className="tracking-tight">{subtitle}</span>
+        <section
+          aria-label="Current time and next alarm"
+          className="px-page-margin pt-gutter-lg pb-gutter-xl flex flex-col items-start gap-gutter-md"
+        >
+          <div className="flex flex-col gap-gutter-xs">
+            <p className="font-label text-label-md text-m3-subtext">{dateStr}</p>
+            <div className="flex items-baseline gap-gutter-sm">
+              <h1 className="font-display text-display-lg-mobile text-m3-text tabular-nums">
+                {hoursStr}:{minutesStr}
+              </h1>
+              <span className="font-label text-label-lg text-m3-subtext">{ampm}</span>
             </div>
           </div>
-        </div>
+
+          <div className="inline-flex items-center gap-gutter-sm rounded-full bg-m3-pill px-gutter-lg py-gutter-sm">
+            <span
+              className={`w-2 h-2 rounded-full shrink-0 ${
+                isAlarmCountingDown ? 'bg-m3-secondary' : 'bg-m3-outline'
+              }`}
+              aria-hidden="true"
+            />
+            <span className="font-mono text-mono-md text-m3-text tabular-nums">
+              {pillText}
+            </span>
+          </div>
+        </section>
       )}
-    </header>
+    </>
   );
-});
+};

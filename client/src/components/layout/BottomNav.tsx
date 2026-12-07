@@ -1,100 +1,49 @@
 import React from 'react';
-import { Bell, User, Plus } from 'lucide-react';
-import { Haptics } from '../../services/HapticFeedback';
+import { AlarmClock, User } from 'lucide-react';
 
 export type TabType = 'ALARM' | 'PROFILE';
 
 interface BottomNavProps {
   activeTab: TabType;
   onSelectTab: (tab: TabType) => void;
-  onNewAlarm: () => void;
+  onNewAlarm?: () => void;
 }
 
-export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onSelectTab, onNewAlarm }) => {
-  const handleNewAlarm = () => {
-    Haptics.medium();
-    onNewAlarm();
-  };
-
-  const handleSelectTab = (tab: TabType) => {
-    Haptics.selection();
-    onSelectTab(tab);
-  };
-
+export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onSelectTab }) => {
   return (
-    <>
-      {/* ── Floating Action Button (FAB) ── */}
-      {activeTab === 'ALARM' && (
-        <div className="fixed bottom-[78px] left-1/2 -translate-x-1/2 z-40">
-          <button
-            onClick={handleNewAlarm}
-            aria-label="Add new alarm"
-            className="
-              w-[62px] h-[62px] rounded-full
-              bg-gradient-to-tr from-blue-600 to-indigo-500 text-white
-              flex items-center justify-center
-              press-pop
-              hover:brightness-110 active:scale-90
-              transition-all duration-200
-            "
-            style={{
-              boxShadow:
-                '0 8px 30px rgba(37, 99, 235, 0.45), 0 2px 8px rgba(37, 99, 235, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.3)',
-            }}
-          >
-            <Plus size={28} strokeWidth={2.6} className="transition-transform duration-200 active:rotate-90" />
-          </button>
-        </div>
-      )}
+    <nav
+      aria-label="Primary navigation"
+      className="fixed bottom-0 left-0 right-0 z-30 px-page-margin pb-[max(16px,env(safe-area-inset-bottom))] pointer-events-none"
+    >
+      <div className="pointer-events-auto mx-auto max-w-xs rounded-full bg-m3-nav-bg p-gutter-xs grid grid-cols-2 items-center gap-gutter-xs border border-m3-outline-variant/40 dark:border-m3-outline-variant/30 shadow-card">
+        <button
+          type="button"
+          onClick={() => onSelectTab('ALARM')}
+          aria-current={activeTab === 'ALARM' ? 'page' : undefined}
+          className={`flex items-center justify-center gap-gutter-sm rounded-full py-gutter-md px-gutter-lg font-label text-label-lg transition-colors duration-state-change ease-state-change active:scale-[0.98] ${
+            activeTab === 'ALARM'
+              ? 'bg-m3-primary-btn text-m3-on-primary-btn'
+              : 'text-m3-subtext hover:text-m3-text'
+          }`}
+        >
+          <AlarmClock className="w-[18px] h-[18px]" strokeWidth={2.1} aria-hidden="true" />
+          <span>Alarms</span>
+        </button>
 
-      {/* ── Floating Seamless Navigation Bar ── */}
-      <nav
-        className="
-          fixed bottom-0 left-0 right-0 z-30
-          glass-card
-          py-2.5 px-8
-          transition-colors duration-300
-        "
-        style={{ paddingBottom: 'max(10px, env(safe-area-inset-bottom))' }}
-      >
-        <div className="w-full max-w-sm mx-auto grid grid-cols-2 items-center">
-          {([
-            { tab: 'ALARM' as TabType, Icon: Bell, label: 'Alarms' },
-            { tab: 'PROFILE' as TabType, Icon: User, label: 'Profile' },
-          ] as const).map(({ tab, Icon, label }) => {
-            const active = activeTab === tab;
-            return (
-              <button
-                key={tab}
-                onClick={() => handleSelectTab(tab)}
-                className="flex flex-col items-center gap-1 py-1 relative press-spring group"
-              >
-                <div
-                  className={`p-1.5 rounded-2xl transition-all duration-200 ${
-                    active ? 'bg-blue-500/15 scale-105' : 'group-hover:bg-theme-card'
-                  }`}
-                >
-                  <Icon
-                    size={22}
-                    strokeWidth={active ? 2.5 : 1.9}
-                    className={`transition-colors duration-200 ${
-                      active ? 'text-blue-500' : 'text-theme-subtext'
-                    }`}
-                  />
-                </div>
-
-                <span
-                  className={`text-[11px] tracking-tight transition-colors duration-200 ${
-                    active ? 'text-blue-500 font-black' : 'text-theme-subtext font-semibold'
-                  }`}
-                >
-                  {label}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </nav>
-    </>
+        <button
+          type="button"
+          onClick={() => onSelectTab('PROFILE')}
+          aria-current={activeTab === 'PROFILE' ? 'page' : undefined}
+          className={`flex items-center justify-center gap-gutter-sm rounded-full py-gutter-md px-gutter-lg font-label text-label-lg transition-colors duration-state-change ease-state-change active:scale-[0.98] ${
+            activeTab === 'PROFILE'
+              ? 'bg-m3-primary-btn text-m3-on-primary-btn'
+              : 'text-m3-subtext hover:text-m3-text'
+          }`}
+        >
+          <User className="w-[18px] h-[18px]" strokeWidth={2.1} aria-hidden="true" />
+          <span>Profile</span>
+        </button>
+      </div>
+    </nav>
   );
 };

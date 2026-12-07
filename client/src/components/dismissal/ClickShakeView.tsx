@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { Smartphone, Check, Zap, Sparkles } from 'lucide-react';
+import { Smartphone, Check, Sparkles } from 'lucide-react';
 import { synth } from '../../services/WebAudioSynth';
 
 interface ClickShakeViewProps {
@@ -158,167 +158,185 @@ export const ClickShakeView: React.FC<ClickShakeViewProps> = ({ onComplete }) =>
     };
   }, [phase, permissionRequested, registerShake]);
 
-  // Calculations for progress ring
-  const tapPercentage = Math.min(100, Math.round((tapCount / TOTAL_TAPS) * 100));
-  const circleRadius = 88;
+  // Calculations for progress ring (224px viewBox, r=100)
+  const circleRadius = 100;
   const circumference = 2 * Math.PI * circleRadius;
-  const strokeDashoffset = circumference - (tapPercentage / 100) * circumference;
+  const strokeDashoffset = circumference - (tapCount / TOTAL_TAPS) * circumference;
 
   return (
-    <div className="w-full flex flex-col items-center select-none text-center px-4 animate-fade-in">
-      {/* Challenge Title Banner */}
-      <div className="flex items-center space-x-2 text-xs uppercase tracking-wider text-theme-subtext mb-2 font-semibold">
-        <Zap size={14} className="text-amber-400 fill-amber-400/20" />
-        <span>ENERGY OVERDRIVE</span>
-      </div>
-
+    <div className="w-full flex flex-col items-center justify-between gap-section select-none text-center animate-fade-in">
       {phase === 'COMPLETED' ? (
-        <div className="flex flex-col items-center justify-center my-8 space-y-3 animate-scale-in">
-          <div className="w-24 h-24 rounded-full bg-green-500/20 border-2 border-green-400 flex items-center justify-center shadow-lg shadow-green-500/20">
-            <Check size={48} className="text-green-400 stroke-[3]" />
+        <div className="flex flex-col items-center justify-center my-8 gap-gutter-md animate-scale-in">
+          <div className="w-24 h-24 rounded-full bg-m3-secondary text-white dark:bg-m3-secondary-container dark:text-m3-on-secondary-container flex items-center justify-center shadow-card">
+            <Check className="w-12 h-12" strokeWidth={2.75} />
           </div>
-          <h2 className="text-3xl font-extrabold text-white tracking-tight">ALARM DISMISSED!</h2>
-          <p className="text-xs text-neutral-400">100 Taps + 5 Shakes Completed. You're wide awake!</p>
+          <h2 className="font-headline text-headline-md text-m3-text">Alarm dismissed</h2>
+          <p className="font-body text-body-md text-m3-subtext">
+            100 taps and 5 shakes completed. Good morning.
+          </p>
         </div>
       ) : phase === 'TRANSITION' ? (
-        <div className="flex flex-col items-center justify-center my-10 space-y-4 animate-scale-in">
-          <div className="w-20 h-20 rounded-full bg-amber-500/20 border-2 border-amber-400 flex items-center justify-center animate-bounce">
-            <Sparkles size={40} className="text-amber-400" />
+        <div className="flex flex-col items-center justify-center my-10 gap-gutter-md animate-scale-in">
+          <div className="w-20 h-20 rounded-full bg-m3-pill text-m3-tertiary flex items-center justify-center animate-bounce shadow-card">
+            <Sparkles className="w-10 h-10" />
           </div>
-          <h2 className="text-2xl font-black text-amber-400 tracking-tight">100 TAPS COMPLETED!</h2>
-          <p className="text-sm font-semibold text-white animate-pulse">
-            Now vigorously shake your phone 5 times!
+          <h2 className="font-headline text-headline-md text-m3-text">100 taps completed</h2>
+          <p className="font-body text-body-md text-m3-subtext animate-pulse">
+            Now vigorously shake your phone 5 times.
           </p>
         </div>
       ) : phase === 'SHAKING' ? (
-        /* PHASE 2: 5 SHAKES */
-        <div className="flex flex-col items-center w-full max-w-xs my-4 animate-fade-in">
-          <h2 className="text-2xl font-bold tracking-tight text-white mb-1">
-            Shake Your Phone
-          </h2>
-          <p className="text-xs text-neutral-400 mb-6">
-            Shake vigorously {TOTAL_SHAKES - shakeCount} more time{TOTAL_SHAKES - shakeCount === 1 ? '' : 's'}
-          </p>
+        <>
+          <div className="w-full flex flex-col items-center text-center gap-gutter-xl animate-fade-in">
+            <div className="flex flex-col items-center gap-gutter-xs">
+              <h2 className="font-headline text-headline-md text-m3-text text-balance">
+                Shake your phone
+              </h2>
+              <p className="font-body text-body-md text-m3-subtext text-pretty">
+                Shake vigorously {TOTAL_SHAKES - shakeCount} more{' '}
+                {TOTAL_SHAKES - shakeCount === 1 ? 'time' : 'times'}.
+              </p>
+            </div>
 
-          {/* Animated Shaking Phone */}
-          <div className="relative my-4 flex items-center justify-center">
-            <div className="w-32 h-32 rounded-3xl bg-neutral-900 border-2 border-amber-500/40 flex flex-col items-center justify-center shadow-2xl shadow-amber-500/10 animate-[wiggle_0.4s_ease-in-out_infinite]">
-              <Smartphone size={56} className="text-amber-400" />
-              <span className="text-[10px] font-bold text-amber-300 mt-1 uppercase tracking-wider">
-                SHAKE IT!
+            {/* Central Tactile Visual Card */}
+            <div className="w-40 h-40 rounded-xl bg-m3-card flex flex-col items-center justify-center gap-gutter-sm animate-[wiggle_0.4s_ease-in-out_infinite]">
+              <Smartphone
+                className="w-12 h-12 text-m3-primary-text dark:text-m3-tertiary"
+                strokeWidth={1.9}
+                aria-hidden="true"
+              />
+              <span className="font-label text-label-md text-m3-text">Shake it</span>
+            </div>
+
+            {/* 5 Shake Progress Steps */}
+            <div className="w-full flex flex-col items-center gap-gutter-md">
+              <div className="w-full grid grid-cols-5 gap-gutter-sm">
+                {Array.from({ length: TOTAL_SHAKES }).map((_, idx) => {
+                  const isDone = idx < shakeCount;
+                  return (
+                    <div
+                      key={idx}
+                      className={`h-14 rounded-lg flex items-center justify-center transition-all duration-300 ${
+                        isDone
+                          ? 'bg-m3-secondary text-white dark:bg-m3-secondary-container dark:text-m3-on-secondary-container'
+                          : 'bg-m3-card text-m3-subtext'
+                      }`}
+                    >
+                      {isDone ? (
+                        <Check className="w-5 h-5" strokeWidth={2.75} aria-hidden="true" />
+                      ) : (
+                        <span className="font-mono text-mono-md tabular-nums">{idx + 1}</span>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              <span className="font-mono text-mono-md text-m3-text tabular-nums">
+                {shakeCount} of {TOTAL_SHAKES} shakes
               </span>
             </div>
           </div>
 
-          {/* 5 Shake Progress Pills */}
-          <div className="flex items-center justify-center gap-2.5 my-6 w-full">
-            {Array.from({ length: TOTAL_SHAKES }).map((_, idx) => {
-              const isDone = idx < shakeCount;
-              return (
-                <div
-                  key={idx}
-                  className={`h-12 flex-1 rounded-xl flex items-center justify-center border-2 transition-all duration-300 ${
-                    isDone
-                      ? 'bg-green-500/20 border-green-500 text-green-400 shadow-md shadow-green-500/20 scale-105'
-                      : 'bg-neutral-900/60 border-neutral-800 text-neutral-600'
-                  }`}
-                >
-                  {isDone ? (
-                    <Check size={20} className="stroke-[3]" />
-                  ) : (
-                    <span className="text-xs font-bold">{idx + 1}</span>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-
-          <div className="text-sm font-bold text-neutral-300">
-            {shakeCount} of {TOTAL_SHAKES} Shakes
-          </div>
-        </div>
+          {/* Sequence Footer */}
+          <footer className="w-full pt-gutter-md">
+            <div className="w-full rounded-lg bg-m3-card px-gutter-xl py-gutter-md flex items-center justify-between gap-gutter-md">
+              <span className="font-body text-body-md text-m3-subtext">Final wake-up step</span>
+              <span className="font-label text-label-md text-m3-primary-text tabular-nums">
+                Part 2 of 2
+              </span>
+            </div>
+          </footer>
+        </>
       ) : (
-        /* PHASE 1: 100 TAPS */
-        <div className="flex flex-col items-center w-full max-w-xs my-3 animate-fade-in">
-          <h2 className="text-2xl font-bold tracking-tight text-white mb-1">
-            Tap 100 Times
-          </h2>
-          <p className="text-xs text-neutral-400 mb-5">
-            Tap the button as fast as you can to wake up!
-          </p>
+        <>
+          <div className="w-full flex flex-col items-center text-center gap-gutter-xl animate-fade-in">
+            <div className="flex flex-col items-center gap-gutter-xs">
+              <h2 className="font-headline text-headline-md text-m3-text text-balance">
+                Tap {TOTAL_TAPS} times
+              </h2>
+              <p className="font-body text-body-md text-m3-subtext text-pretty">
+                Tap the button as fast as you can to silence the alarm.
+              </p>
+            </div>
 
-          {/* Large Circular Tap Button with Progress Ring */}
-          <div className="relative flex items-center justify-center my-2 select-none">
-            {/* SVG Progress Ring */}
-            <svg
-              className="w-56 h-56 -rotate-90 pointer-events-none drop-shadow-md"
-              viewBox="0 0 200 200"
-            >
-              {/* Background Track */}
-              <circle
-                cx="100"
-                cy="100"
-                r={circleRadius}
-                fill="none"
-                stroke="rgba(255, 255, 255, 0.08)"
-                strokeWidth="10"
-              />
-              {/* Progress Arc */}
-              <circle
-                cx="100"
-                cy="100"
-                r={circleRadius}
-                fill="none"
-                stroke={tapPercentage >= 80 ? '#22c55e' : tapPercentage >= 50 ? '#f59e0b' : '#3b82f6'}
-                strokeWidth="10"
-                strokeDasharray={circumference}
-                strokeDashoffset={strokeDashoffset}
-                strokeLinecap="round"
-                className="transition-all duration-100"
-              />
-            </svg>
+            {/* Interactive Circular Tap Target */}
+            <div className="relative flex items-center justify-center select-none">
+              <svg
+                className="w-56 h-56 -rotate-90 pointer-events-none"
+                viewBox="0 0 224 224"
+                aria-hidden="true"
+              >
+                <circle
+                  cx="112"
+                  cy="112"
+                  r={circleRadius}
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="10"
+                  className="text-m3-pill"
+                />
+                <circle
+                  cx="112"
+                  cy="112"
+                  r={circleRadius}
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="10"
+                  strokeLinecap="round"
+                  strokeDasharray={circumference}
+                  strokeDashoffset={strokeDashoffset}
+                  className="text-m3-primary-btn transition-all duration-state-change ease-state-change"
+                />
+              </svg>
 
-            {/* Tap Surface */}
-            <button
-              type="button"
-              onPointerDown={(e) => {
-                setIsPressing(true);
-                handleTap(e);
-              }}
-              onPointerUp={() => setIsPressing(false)}
-              onPointerLeave={() => setIsPressing(false)}
-              style={{ touchAction: 'manipulation' }}
-              className={`absolute w-44 h-44 rounded-full flex flex-col items-center justify-center border-4 transition-transform duration-75 outline-none cursor-pointer ${
-                isPressing ? 'scale-90' : 'scale-100 active:scale-90'
-              } ${
-                tapPercentage >= 80
-                  ? 'bg-gradient-to-br from-green-500/30 to-green-600/10 border-green-500/50 shadow-lg shadow-green-500/20'
-                  : tapPercentage >= 50
-                  ? 'bg-gradient-to-br from-amber-500/30 to-amber-600/10 border-amber-500/50 shadow-lg shadow-amber-500/20'
-                  : 'bg-gradient-to-br from-blue-600/30 to-blue-700/10 border-blue-500/50 shadow-lg shadow-blue-500/20'
-              }`}
-            >
-              <span className="text-4xl font-black font-tabular tracking-tight text-white leading-none">
-                {tapCount}
+              <button
+                type="button"
+                onPointerDown={(e) => {
+                  setIsPressing(true);
+                  handleTap(e);
+                }}
+                onPointerUp={() => setIsPressing(false)}
+                onPointerLeave={() => setIsPressing(false)}
+                aria-label="Tap to count wake-up progress"
+                style={{ touchAction: 'manipulation' }}
+                className={`absolute w-44 h-44 rounded-full bg-m3-primary-btn text-m3-on-primary-btn flex flex-col items-center justify-center gap-gutter-xs transition-transform duration-state-change ease-state-change hover:bg-m3-primary-btn-hover cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-m3-primary-btn ${
+                  isPressing ? 'scale-95' : 'scale-100 active:scale-95'
+                }`}
+              >
+                <span className="font-display text-display-lg-mobile tabular-nums">
+                  {tapCount}
+                </span>
+                <span className="font-mono text-mono-md opacity-90 tabular-nums">
+                  / {TOTAL_TAPS} taps
+                </span>
+              </button>
+            </div>
+
+            <div className="inline-flex items-center gap-gutter-sm rounded-full bg-m3-pill px-gutter-lg py-gutter-sm">
+              <span className="font-mono text-mono-md text-m3-text tabular-nums">
+                {TOTAL_TAPS - tapCount === 0
+                  ? 'Tap challenge complete'
+                  : `${TOTAL_TAPS - tapCount} taps remaining`}
               </span>
-              <span className="text-[11px] font-extrabold uppercase tracking-widest text-neutral-400 mt-1">
-                / {TOTAL_TAPS} TAPS
-              </span>
-              <span className="text-[10px] font-bold text-amber-400 mt-1.5 px-2 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/20">
-                {tapPercentage}%
-              </span>
-            </button>
+            </div>
           </div>
 
-          <div className="mt-4 text-xs font-semibold text-neutral-400">
-            {TOTAL_TAPS - tapCount} taps remaining
-          </div>
-
-          {/* Subtext info */}
-          <div className="mt-2 text-[10px] text-neutral-500 uppercase tracking-wider">
-            Part 1 of 2: 100 Taps → Then 5 Shakes
-          </div>
-        </div>
+          {/* Bottom Challenge Sequence Footer */}
+          <footer className="w-full pt-gutter-md">
+            <div className="w-full rounded-lg bg-m3-card px-gutter-xl py-gutter-md flex items-center justify-between gap-gutter-md">
+              <div className="flex items-center gap-gutter-sm">
+                <Smartphone className="w-4 h-4 text-m3-primary-text shrink-0" aria-hidden="true" />
+                <span className="font-body text-body-md text-m3-text">
+                  Next: Shake phone {TOTAL_SHAKES} times
+                </span>
+              </div>
+              <span className="font-label text-label-md text-m3-subtext tabular-nums">
+                1 of 2
+              </span>
+            </div>
+          </footer>
+        </>
       )}
     </div>
   );

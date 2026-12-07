@@ -1,62 +1,58 @@
-/* ─── Google Fonts ─────────────────────────────────────────────────────────── */
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
-@import url('https://fonts.cdnfonts.com/css/gilroy-bold');
-
+/* ─── Design Tokens ────────────────────────────────────────────────────────── */
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-/* ─── Gilroy Faces ─────────────────────────────────────────────────────────── */
-@font-face {
-  font-family: 'Gilroy';
-  src: local('Gilroy-Medium'), url('https://fonts.cdnfonts.com/s/16219/Gilroy-Medium.woff') format('woff');
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-@font-face {
-  font-family: 'Gilroy';
-  src: local('Gilroy-SemiBold'), url('https://fonts.cdnfonts.com/s/16219/Gilroy-SemiBold.woff') format('woff');
-  font-weight: 600;
-  font-style: normal;
-  font-display: swap;
-}
-@font-face {
-  font-family: 'Gilroy';
-  src: local('Gilroy-Bold'), url('https://fonts.cdnfonts.com/s/16219/Gilroy-Bold.woff') format('woff');
-  font-weight: 700;
-  font-style: normal;
-  font-display: swap;
-}
-@font-face {
-  font-family: 'Gilroy';
-  src: local('Gilroy-ExtraBold'), url('https://fonts.cdnfonts.com/s/16219/Gilroy-ExtraBold.woff') format('woff');
-  font-weight: 800;
-  font-style: normal;
-  font-display: swap;
-}
-
-/* ─── Design Tokens (Light: Porcelain & Crisp Glass) ───────────────────────── */
+/* ─── Design Tokens (Light) ─────────────────────────────────────────────────── */
 :root {
-  --color-bg:          #F6F7FB;
+  --color-bg:          #E2E2E6;
   --color-card:        #FFFFFF;
-  --color-card-elevated: #FFFFFF;
-  --color-card-border: rgba(15, 23, 42, 0.06);
-  --color-border:      #E6E9F0;
-  --color-muted:       #94A3B8;
-  --color-text:        #0F172A;
-  --color-subtext:     #64748B;
-  --color-inverse:     #0F172A;
-  --toggle-off:        #E2E8F0;
+  --color-card-elevated: #F3F3F7;
+  --color-card-border: rgba(194, 198, 214, 0.45);
+  --color-border:      #C2C6D6;
+  --color-muted:       #727785;
+  --color-text:        #2F3034;
+  --color-subtext:     #424754;
+  --color-inverse:     #1A1C1F;
+  --toggle-off:        #C2C6D6;
+
+  /* Material 3 Surface & Accent Tokens (Light) */
+  --m3-bg:                    #E2E2E6;
+  --m3-header-btn:            #FFFFFF;
+  --m3-pill:                  #FFFFFF;
+  --m3-card:                  #FFFFFF;
+  --m3-card-muted:            #F3F3F7;
+  --m3-surface:               #F3F3F7;
+  --m3-surface-high:          #EEEDF2;
+  --m3-surface-highest:       #E8E8EC;
+  --m3-nav-bg:                #FFFFFF;
+  --m3-text:                  #2F3034;
+  --m3-subtext:               #424754;
+  --m3-outline:               #727785;
+  --m3-outline-variant:       #C2C6D6;
+  --m3-primary-btn:           #005AC2;
+  --m3-primary-btn-hover:     #0058BE;
+  --m3-on-primary-btn:        #FFFFFF;
+  --m3-primary-text:          #005AC2;
+  --m3-toggle-off:            #C2C6D6;
+  --m3-toggle-thumb-on:       #FFFFFF;
+  --m3-toggle-thumb-off:      #FFFFFF;
+  --m3-secondary:             #006E2F;
+  --m3-secondary-container:   #6BFF8F;
+  --m3-on-secondary-container:#007432;
+  --m3-tertiary:              #924700;
+  --m3-error:                 #BA1A1A;
+  --m3-error-container:       #FFDAD6;
+  --m3-on-error-container:    #93000A;
 
   /* Accents */
-  --accent-blue:       #2563EB;
-  --accent-blue-dim:   rgba(37, 99, 235, 0.08);
-  --accent-blue-glow:  rgba(37, 99, 235, 0.22);
+  --accent-blue:       #005AC2;
+  --accent-blue-dim:   rgba(0, 90, 194, 0.10);
+  --accent-blue-glow:  rgba(0, 90, 194, 0.24);
 
   /* Surfaces */
-  --surface-raised:    rgba(255, 255, 255, 0.92);
-  --surface-overlay:   rgba(15, 23, 42, 0.6);
+  --surface-raised:    rgba(255, 255, 255, 0.96);
+  --surface-overlay:   rgba(47, 48, 52, 0.55);
 
   /* Shadows */
   --shadow-card:       0 1px 2px rgba(15, 23, 42, 0.04), 0 6px 20px -4px rgba(15, 23, 42, 0.07);
@@ -68,31 +64,60 @@
   --ease-snap:   cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-/* ─── Design Tokens (Dark: Midnight Obsidian & Cosmic Glow) ─────────────────── */
+/* ─── Design Tokens (Dark) ──────────────────────────────────────────────────── */
 .dark {
-  --color-bg:          #08090D;
-  --color-card:        #12131A;
-  --color-card-elevated: #161722;
-  --color-card-border: rgba(255, 255, 255, 0.08);
-  --color-border:      rgba(255, 255, 255, 0.09);
-  --color-muted:       #64748B;
-  --color-text:        #FFFFFF;
-  --color-subtext:     #94A3B8;
-  --color-inverse:     #FFFFFF;
-  --toggle-off:        #262734;
+  --color-bg:          #111316;
+  --color-card:        #1A1C1F;
+  --color-card-elevated: #1E2023;
+  --color-card-border: rgba(66, 71, 84, 0.35);
+  --color-border:      #424754;
+  --color-muted:       #8C909F;
+  --color-text:        #E2E2E6;
+  --color-subtext:     #C2C6D6;
+  --color-inverse:     #E2E2E6;
+  --toggle-off:        #333538;
+
+  /* Material 3 Surface & Accent Tokens (Dark) */
+  --m3-bg:                    #111316;
+  --m3-header-btn:            #1E2023;
+  --m3-pill:                  #1A1C1F;
+  --m3-card:                  #1A1C1F;
+  --m3-card-muted:            #0C0E11;
+  --m3-surface:               #1E2023;
+  --m3-surface-high:          #282A2D;
+  --m3-surface-highest:       #333538;
+  --m3-nav-bg:                #282A2D;
+  --m3-text:                  #E2E2E6;
+  --m3-subtext:               #C2C6D6;
+  --m3-outline:               #8C909F;
+  --m3-outline-variant:       #424754;
+  --m3-primary-btn:           #4D8EFF;
+  --m3-primary-btn-hover:     #ADC6FF;
+  --m3-on-primary-btn:        #001C46;
+  --m3-primary-text:          #ADC6FF;
+  --m3-toggle-off:            #333538;
+  --m3-toggle-thumb-on:       #E2E2E6;
+  --m3-toggle-thumb-off:      #8C909F;
+  --m3-secondary:             #4AE176;
+  --m3-secondary-container:   #00B954;
+  --m3-on-secondary-container:#004119;
+  --m3-tertiary:              #FFB786;
+  --m3-error:                 #FFB4AB;
+  --m3-error-container:       #93000A;
+  --m3-on-error-container:    #FFDAD6;
 
   /* Accents */
-  --accent-blue:       #3B82F6;
-  --accent-blue-dim:   rgba(59, 130, 246, 0.15);
-  --accent-blue-glow:  rgba(59, 130, 246, 0.35);
+  --accent-blue:       #4D8EFF;
+  --accent-blue-dim:   rgba(77, 142, 255, 0.16);
+  --accent-blue-glow:  rgba(77, 142, 255, 0.35);
 
   /* Surfaces */
-  --surface-raised:    rgba(18, 19, 26, 0.94);
-  --surface-overlay:   rgba(0, 0, 0, 0.85);
+  --surface-raised:    rgba(26, 28, 31, 0.96);
+  --surface-overlay:   rgba(12, 14, 17, 0.85);
 
   /* Shadows */
-  --shadow-card:       0 2px 8px rgba(0, 0, 0, 0.4), 0 8px 28px -6px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.07);
-  --shadow-active:     0 2px 6px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --shadow-card:       0 2px 8px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  --shadow-active:     0 2px 6px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.04);
 }
 
 /* ─── Reset & Base ─────────────────────────────────────────────────────────── */
@@ -100,24 +125,23 @@
   box-sizing: border-box;
   -webkit-tap-highlight-color: transparent;
   -webkit-touch-callout: none;
-  font-family: 'Gilroy', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 }
 
 html {
   scroll-behavior: smooth;
   overscroll-behavior: none;
-  background-color: var(--color-bg);
+  background-color: var(--m3-bg);
 }
 
 body {
-  background-color: var(--color-bg);
-  color: var(--color-text);
+  background-color: var(--m3-bg);
+  color: var(--m3-text);
   margin: 0;
   padding: 0;
   min-height: 100vh;
   min-height: 100dvh;
-  font-weight: 500;
-  letter-spacing: -0.015em;
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-weight: 400;
   overflow-x: hidden;
   -webkit-overflow-scrolling: touch;
   -webkit-text-size-adjust: 100%;
@@ -127,8 +151,6 @@ body {
 }
 
 button {
-  font-weight: 600;
-  font-family: 'Gilroy', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   cursor: pointer;
   border: none;
   background: none;
@@ -138,8 +160,6 @@ button {
 }
 
 input, textarea, select {
-  font-weight: 500;
-  font-family: 'Gilroy', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   touch-action: manipulation;
 }
 

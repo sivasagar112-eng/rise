@@ -301,14 +301,16 @@ export const BrightnessCameraView: React.FC<BrightnessCameraViewProps> = ({ onCo
       </div>
 
       {/* Sustained Progress Bar */}
-      <div className="w-full max-w-xs mb-3">
-        <div className="flex justify-between text-xs font-medium text-theme-subtext mb-1.5">
-          <span>Hold Duration</span>
-          <span className="font-bold text-theme-text">{brightnessProgress}%</span>
+      <div className="w-full max-w-xs mb-gutter-lg">
+        <div className="flex justify-between font-label text-label-md text-m3-subtext mb-gutter-xs">
+          <span>Hold duration</span>
+          <span className="font-mono text-mono-md text-m3-text tabular-nums">
+            {brightnessProgress}%
+          </span>
         </div>
-        <div className="w-full h-2.5 rounded-full border border-theme-border bg-theme-card overflow-hidden">
+        <div className="w-full h-2.5 rounded-full bg-m3-pill overflow-hidden">
           <div
-            className="h-full bg-blue-500 rounded-full transition-all duration-150"
+            className="h-full bg-m3-primary-btn rounded-full transition-all duration-150"
             style={{ width: `${brightnessProgress}%` }}
           />
         </div>
@@ -316,10 +318,11 @@ export const BrightnessCameraView: React.FC<BrightnessCameraViewProps> = ({ onCo
 
       {/* Manual completion fallback */}
       <button
+        type="button"
         onClick={handleManualDone}
-        className="text-xs font-semibold tracking-wide py-2 px-4 rounded-xl border border-theme-border bg-theme-card hover:opacity-80 active:scale-95 text-theme-text transition-all"
+        className="rounded-full bg-m3-card px-gutter-lg py-gutter-sm font-label text-label-md text-m3-text hover:bg-m3-surface active:scale-95 transition-colors duration-state-change"
       >
-        Lights Are On (Confirm)
+        Lights are on (confirm)
       </button>
     </div>
   );

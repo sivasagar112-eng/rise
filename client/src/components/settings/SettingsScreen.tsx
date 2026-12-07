@@ -4,17 +4,13 @@ import {
   Sun,
   Moon,
   Volume2,
-  ShieldCheck,
   X,
-  Music,
+  FileAudio,
   Bell,
   Camera,
-  Clock,
-  Smartphone,
-  Zap,
   CheckCircle2,
-  Vibrate,
-  Sparkles,
+  AlertTriangle,
+  Trash2,
 } from 'lucide-react';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { AlarmNotificationService } from '../../services/AlarmNotificationService';
@@ -260,345 +256,373 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     setTimeout(refreshPermissions, 1500);
   };
 
+  const statusTone = (val: string) => {
+    if (val.includes('Granted') || val.includes('Allowed') || val.includes('Unrestricted')) {
+      return 'text-m3-secondary';
+    }
+    if (val.includes('Denied')) return 'text-m3-error';
+    if (val.includes('Optimized') || val.includes('Disabled')) return 'text-m3-tertiary';
+    return 'text-m3-subtext';
+  };
+
   return (
-    <div className="w-full min-h-full select-none bg-theme-bg text-theme-text">
-      {/* ── Top Header ── */}
-      <div className="relative px-6 pt-8 pb-6 border-b border-theme-border">
+    <div className="min-h-screen w-full max-w-md mx-auto bg-m3-bg px-page-margin pt-[max(24px,env(safe-area-inset-top))] pb-[max(32px,env(safe-area-inset-bottom))] flex flex-col gap-section select-none">
+      {/* Hidden audio file input */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="audio/*"
+        onChange={handleRingtoneSelected}
+        className="hidden"
+      />
+
+      {/* Contextual Header */}
+      <header className="flex items-start justify-between gap-gutter-md pt-2">
+        <div className="flex flex-col gap-gutter-xs">
+          <span className="font-label text-label-md text-m3-primary-text">Rise settings</span>
+          <h1 className="font-headline text-headline-lg-mobile text-m3-text">Preferences</h1>
+          <p className="font-body text-body-md text-m3-subtext text-pretty">
+            Fine-tune alarms, haptics, audio, and background reliability.
+          </p>
+        </div>
+
         <button
+          type="button"
           onClick={() => {
             Haptics.light();
             onClose();
           }}
-          className="absolute top-6 right-6 w-10 h-10 flex items-center justify-center rounded-full glass-pill press-spring"
-          aria-label="Close"
+          aria-label="Close preferences"
+          className="inline-flex items-center justify-center w-10 h-10 shrink-0 rounded-full bg-m3-header-btn text-m3-text transition-colors duration-state-change ease-state-change hover:bg-m3-surface-high active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-m3-primary-btn"
         >
-          <X size={18} className="text-theme-subtext" />
+          <X className="w-[18px] h-[18px]" aria-hidden="true" />
         </button>
+      </header>
 
-        <p className="text-xs font-black tracking-widest uppercase text-blue-500 mb-1 flex items-center gap-1.5">
-          <Sparkles size={13} />
-          <span>Rise Settings</span>
-        </p>
-        <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-theme-text leading-tight">
-          Preferences
-        </h1>
-        <p className="text-xs text-theme-subtext mt-1.5 font-medium">
-          Fine-tune alarms, haptics, audio, and background reliability.
-        </p>
-      </div>
-
-      <div className="px-6 pt-5 pb-6 space-y-5 max-w-md mx-auto" style={{ paddingBottom: 'max(24px, env(safe-area-inset-bottom))' }}>
-        {/* ── Theme & Appearance ── */}
-        <div className="rounded-3xl border border-theme-card-border bg-theme-card overflow-hidden shadow-card">
-          <div className="px-5 pt-4 pb-1">
-            <p className="text-[10px] font-black tracking-widest uppercase text-theme-subtext">
-              Theme &amp; Appearance
-            </p>
-          </div>
-          <div className="px-5 py-3.5 flex items-center justify-between">
-            <div>
-              <p className="text-sm font-extrabold text-theme-text">Color Theme</p>
-              <p className="text-xs text-theme-subtext mt-0.5">
-                {theme === 'dark' ? 'Obsidian dark mode' : 'Porcelain light mode'}
-              </p>
+      {/* Settings Sections */}
+      <main className="flex flex-col gap-gutter-xl pb-section">
+        {/* Theme & Appearance */}
+        <section aria-label="Theme and appearance" className="flex flex-col gap-gutter-sm">
+          <h2 className="font-label text-label-md text-m3-subtext px-gutter-xs">Appearance</h2>
+          <div className="rounded-lg bg-m3-card p-gutter-xl flex items-center justify-between gap-gutter-md">
+            <div className="flex flex-col gap-gutter-xs">
+              <span className="font-title text-title-md text-m3-text">Color theme</span>
+              <span className="font-body text-body-md text-m3-subtext">
+                {theme === 'dark' ? 'Obsidian dark mode' : 'Slate light mode'}
+              </span>
             </div>
+
             <button
+              type="button"
               onClick={() => {
                 Haptics.selection();
                 onToggleTheme();
               }}
-              className="flex items-center gap-2 px-4 py-2.5 rounded-2xl glass-pill press-spring text-xs font-black text-theme-text"
+              className="inline-flex items-center gap-gutter-xs rounded-full bg-m3-surface-high text-m3-text px-gutter-lg py-gutter-sm font-label text-label-md shrink-0 transition-colors duration-state-change ease-state-change hover:bg-m3-surface-highest active:scale-95"
             >
               {theme === 'dark' ? (
                 <>
-                  <Moon size={15} className="text-blue-400" />
+                  <Moon className="w-4 h-4 text-m3-primary-text" aria-hidden="true" />
                   <span>Dark</span>
                 </>
               ) : (
                 <>
-                  <Sun size={15} className="text-amber-500" />
+                  <Sun className="w-4 h-4 text-m3-primary-text" aria-hidden="true" />
                   <span>Light</span>
                 </>
               )}
             </button>
           </div>
-        </div>
+        </section>
 
-        {/* ── Tactile Feedback & Haptics ── */}
-        <div className="rounded-3xl border border-theme-card-border bg-theme-card overflow-hidden shadow-card">
-          <div className="px-5 pt-4 pb-1">
-            <p className="text-[10px] font-black tracking-widest uppercase text-theme-subtext">
-              Tactile &amp; Haptic Experience
-            </p>
-          </div>
-
-          {/* Haptic Vibration Toggle */}
-          <div className="px-5 py-3.5 flex items-center justify-between">
-            <div className="flex-1 pr-3">
-              <div className="flex items-center gap-2">
-                <Vibrate size={16} className="text-blue-500" />
-                <p className="text-sm font-extrabold text-theme-text">Haptic Vibration</p>
-              </div>
-              <p className="text-xs text-theme-subtext mt-0.5">
-                Tactile pulses on clicks, dials, toggles &amp; alarms
-              </p>
-            </div>
+        {/* Tactile & Haptic Experience */}
+        <section aria-label="Tactile and haptic experience" className="flex flex-col gap-gutter-sm">
+          <h2 className="font-label text-label-md text-m3-subtext px-gutter-xs">
+            Tactile &amp; haptics
+          </h2>
+          <div className="rounded-lg bg-m3-card divide-y divide-m3-outline-variant/40">
             <div
               onClick={handleToggleHaptics}
-              className={`w-[52px] h-[30px] rounded-full relative p-[3px] flex items-center cursor-pointer toggle-track press-spring ${
-                hapticsEnabled ? 'bg-blue-600 shadow-[0_0_12px_rgba(37,99,235,0.4)]' : 'bg-[var(--toggle-off)]'
-              }`}
+              className="p-gutter-xl flex items-center justify-between gap-gutter-lg cursor-pointer"
             >
-              <div
-                className={`w-6 h-6 rounded-full bg-white toggle-thumb shadow-md ${
-                  hapticsEnabled ? 'translate-x-[22px]' : 'translate-x-0'
-                }`}
-              />
-            </div>
-          </div>
-
-          {/* Mechanical Audio Micro-Clicks */}
-          <div className="px-5 py-3.5 border-t border-theme-border/50 flex items-center justify-between">
-            <div className="flex-1 pr-3">
-              <div className="flex items-center gap-2">
-                <Volume2 size={16} className="text-indigo-400" />
-                <p className="text-sm font-extrabold text-theme-text">Mechanical Micro-Clicks</p>
+              <div className="flex flex-col gap-gutter-xs">
+                <span className="font-title text-title-md text-m3-text">Haptic vibration</span>
+                <span className="font-body text-body-md text-m3-subtext text-pretty">
+                  Tactile pulses on clicks, dials, and alarms.
+                </span>
               </div>
-              <p className="text-xs text-theme-subtext mt-0.5">
-                Physical audio clicks for scroll wheels &amp; buttons
-              </p>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={hapticsEnabled}
+                aria-label="Toggle haptic vibration"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleToggleHaptics();
+                }}
+                className={`relative inline-flex h-8 w-14 shrink-0 cursor-pointer items-center rounded-full p-1 transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-m3-primary-btn ${
+                  hapticsEnabled ? 'bg-m3-primary-btn' : 'bg-m3-toggle-off'
+                }`}
+              >
+                <span
+                  className={`pointer-events-none inline-block h-6 w-6 rounded-full transition-transform duration-state-change ease-state-change ${
+                    hapticsEnabled
+                      ? 'translate-x-6 bg-m3-toggle-thumb-on'
+                      : 'translate-x-0 bg-m3-toggle-thumb-off'
+                  }`}
+                />
+              </button>
             </div>
+
             <div
               onClick={handleToggleAudioClicks}
-              className={`w-[52px] h-[30px] rounded-full relative p-[3px] flex items-center cursor-pointer toggle-track press-spring ${
-                audioClicksEnabled
-                  ? 'bg-blue-600 shadow-[0_0_12px_rgba(37,99,235,0.4)]'
-                  : 'bg-[var(--toggle-off)]'
-              }`}
+              className="p-gutter-xl flex items-center justify-between gap-gutter-lg cursor-pointer"
             >
-              <div
-                className={`w-6 h-6 rounded-full bg-white toggle-thumb shadow-md ${
-                  audioClicksEnabled ? 'translate-x-[22px]' : 'translate-x-0'
-                }`}
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* ── Audio System ── */}
-        <div className="rounded-3xl border border-theme-card-border bg-theme-card overflow-hidden shadow-card">
-          <div className="px-5 pt-4 pb-1">
-            <p className="text-[10px] font-black tracking-widest uppercase text-theme-subtext">
-              Ringtone &amp; Sound
-            </p>
-          </div>
-
-          {/* Alarm Chime Test */}
-          <div className="px-5 py-3.5 flex items-center justify-between">
-            <div>
-              <p className="text-sm font-extrabold text-theme-text">Alarm Sound</p>
-              <p className="text-xs text-theme-subtext mt-0.5 truncate max-w-[190px]">
-                {customRingtoneName
-                  ? `Custom: ${customRingtoneName}`
-                  : 'Rise Wake Audio (Continuous Loop)'}
-              </p>
-            </div>
-            <button
-              onClick={handleTestAudio}
-              className={`flex items-center gap-1.5 px-3.5 py-2 rounded-2xl text-xs font-black press-spring transition-all ${
-                isPlayingAudioTest
-                  ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/30'
-                  : 'glass-pill text-theme-text'
-              }`}
-            >
-              <Volume2 size={14} />
-              <span>{isPlayingAudioTest ? 'Playing…' : 'Test Sound'}</span>
-            </button>
-          </div>
-
-          {/* Custom Ringtone Picker */}
-          <div className="px-5 pb-4 border-t border-theme-border/50 pt-3.5">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-extrabold text-theme-text">Custom Audio File</p>
-                <p className="text-xs text-theme-subtext mt-0.5">
-                  {customRingtoneName ? customRingtoneName : 'Upload custom mp3 / audio'}
-                </p>
+              <div className="flex flex-col gap-gutter-xs">
+                <span className="font-title text-title-md text-m3-text">
+                  Mechanical micro-clicks
+                </span>
+                <span className="font-body text-body-md text-m3-subtext text-pretty">
+                  Subtle audio clicks for scroll wheels and buttons.
+                </span>
               </div>
-              <div className="flex items-center gap-2">
+              <button
+                type="button"
+                role="switch"
+                aria-checked={audioClicksEnabled}
+                aria-label="Toggle mechanical micro-clicks"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleToggleAudioClicks();
+                }}
+                className={`relative inline-flex h-8 w-14 shrink-0 cursor-pointer items-center rounded-full p-1 transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-m3-primary-btn ${
+                  audioClicksEnabled ? 'bg-m3-primary-btn' : 'bg-m3-toggle-off'
+                }`}
+              >
+                <span
+                  className={`pointer-events-none inline-block h-6 w-6 rounded-full transition-transform duration-state-change ease-state-change ${
+                    audioClicksEnabled
+                      ? 'translate-x-6 bg-m3-toggle-thumb-on'
+                      : 'translate-x-0 bg-m3-toggle-thumb-off'
+                  }`}
+                />
+              </button>
+            </div>
+          </div>
+        </section>
+
+        {/* Ringtone & Sound */}
+        <section aria-label="Ringtone and sound" className="flex flex-col gap-gutter-sm">
+          <h2 className="font-label text-label-md text-m3-subtext px-gutter-xs">
+            Ringtone &amp; sound
+          </h2>
+          <div className="rounded-lg bg-m3-card divide-y divide-m3-outline-variant/40">
+            <div className="p-gutter-xl flex items-center justify-between gap-gutter-md">
+              <div className="flex flex-col gap-gutter-xs min-w-0">
+                <span className="font-title text-title-md text-m3-text">Alarm sound</span>
+                <span className="font-body text-body-md text-m3-subtext truncate">
+                  {customRingtoneName || 'Rise Wake Audio · Continuous loop'}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={handleTestAudio}
+                className={`inline-flex items-center gap-gutter-xs rounded-full px-gutter-lg py-gutter-sm font-label text-label-md shrink-0 transition-colors duration-state-change ease-state-change ${
+                  isPlayingAudioTest
+                    ? 'bg-m3-error-container text-m3-on-error-container'
+                    : 'bg-m3-surface-high text-m3-text hover:bg-m3-surface-highest'
+                }`}
+              >
+                <Volume2 className="w-4 h-4 text-m3-primary-text" aria-hidden="true" />
+                <span>{isPlayingAudioTest ? 'Stop' : 'Test'}</span>
+              </button>
+            </div>
+
+            <div className="p-gutter-xl flex items-center justify-between gap-gutter-md">
+              <div className="flex flex-col gap-gutter-xs min-w-0">
+                <span className="font-title text-title-md text-m3-text">Custom audio file</span>
+                <span className="font-body text-body-md text-m3-subtext truncate">
+                  {customRingtoneName ? 'Custom ringtone active' : 'Upload MP3 or audio'}
+                </span>
+              </div>
+              <div className="flex items-center gap-gutter-xs shrink-0">
                 {customRingtoneName && (
                   <button
+                    type="button"
                     onClick={handleRemoveRingtone}
-                    className="px-2.5 py-1.5 rounded-xl border border-red-500/30 text-red-400 text-xs font-bold hover:bg-red-500/10 press-spring"
+                    aria-label="Remove custom ringtone"
+                    className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-m3-error-container text-m3-on-error-container hover:opacity-90"
                   >
-                    Reset
+                    <Trash2 className="w-4 h-4" aria-hidden="true" />
                   </button>
                 )}
                 <button
+                  type="button"
                   onClick={handlePickRingtone}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl glass-pill text-theme-text text-xs font-black press-spring"
+                  className="inline-flex items-center gap-gutter-xs rounded-full bg-m3-surface-high text-m3-text px-gutter-lg py-gutter-sm font-label text-label-md shrink-0 transition-colors duration-state-change ease-state-change hover:bg-m3-surface-highest"
                 >
-                  <Music size={13} />
-                  <span>{customRingtoneName ? 'Change' : 'Choose File'}</span>
+                  <FileAudio className="w-4 h-4 text-m3-primary-text" aria-hidden="true" />
+                  <span>Choose file</span>
                 </button>
               </div>
             </div>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="audio/*"
-              onChange={handleRingtoneSelected}
-              className="hidden"
-            />
           </div>
-        </div>
+        </section>
 
-        {/* ── Hardware & System Permissions ── */}
-        <div className="rounded-3xl border border-theme-card-border bg-theme-card overflow-hidden shadow-card">
-          <div className="px-5 pt-4 pb-1">
-            <p className="text-[10px] font-black tracking-widest uppercase text-theme-subtext">
-              Hardware &amp; System Permissions
-            </p>
-          </div>
+        {/* Hardware & System Permissions */}
+        <section aria-label="Hardware and system permissions" className="flex flex-col gap-gutter-sm">
+          <h2 className="font-label text-label-md text-m3-subtext px-gutter-xs">
+            Hardware &amp; permissions
+          </h2>
 
-          {/* 1-Tap Auto Setup Banner */}
-          {allReliabilityReady ? (
-            <div className="p-3.5 mx-5 my-2.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 flex items-center gap-3">
-              <CheckCircle2 size={18} className="text-emerald-400 shrink-0" />
-              <div>
-                <p className="text-xs font-black text-emerald-300">
-                  You're all set!
-                </p>
-                <p className="text-[11px] text-theme-subtext mt-0.5 leading-snug">
-                  Alarms will ring and wake your screen even when your phone is locked or sleeping.
+          {/* Status Callout */}
+          <div className="rounded-lg bg-m3-card p-gutter-xl flex items-start justify-between gap-gutter-md">
+            <div className="flex items-start gap-gutter-md">
+              {allReliabilityReady ? (
+                <CheckCircle2 className="w-5 h-5 text-m3-secondary shrink-0 mt-0.5" aria-hidden="true" />
+              ) : (
+                <AlertTriangle className="w-5 h-5 text-m3-tertiary shrink-0 mt-0.5" aria-hidden="true" />
+              )}
+              <div className="flex flex-col gap-gutter-xs">
+                <span className="font-title text-title-md text-m3-text">
+                  {allReliabilityReady ? 'Alarms ready' : 'Setup recommended'}
+                </span>
+                <p className="font-body text-body-md text-m3-subtext text-pretty">
+                  {manufacturer
+                    ? `Alarms on ${manufacturer} devices require background & lock-screen access.`
+                    : 'Alarms will ring and wake your screen even when your phone is locked or sleeping.'}
                 </p>
               </div>
             </div>
-          ) : (
-            <div className="p-3.5 mx-5 my-2.5 rounded-2xl bg-gradient-to-r from-amber-500/15 via-orange-500/10 to-amber-500/5 border border-amber-500/30 flex items-center justify-between">
-              <div className="flex-1 mr-3">
-                <div className="flex items-center gap-1.5">
-                  <Zap size={15} className="text-amber-400 fill-amber-400" />
-                  <p className="text-xs font-black text-amber-300">
-                    1-Tap Auto Setup {manufacturer ? `(${manufacturer})` : ''}
-                  </p>
-                </div>
-                <p className="text-[11px] text-theme-subtext mt-0.5 leading-snug">
-                  Configure battery unrestricted, exact alarms &amp; screen popups.
-                </p>
-              </div>
+
+            {!allReliabilityReady && (
               <button
+                type="button"
                 onClick={handleAutoConfigureReliability}
                 disabled={autoConfiguring}
-                className="px-3.5 py-2 rounded-xl bg-amber-500 text-black text-xs font-black shadow-md hover:bg-amber-400 press-spring disabled:opacity-50 whitespace-nowrap"
+                className="inline-flex items-center rounded-full bg-m3-primary-btn text-m3-on-primary-btn px-gutter-md py-gutter-xs font-label text-label-md shrink-0 hover:bg-m3-primary-btn-hover disabled:opacity-60"
               >
-                {autoConfiguring ? 'Setting up…' : '1-Tap Fix'}
+                <span>{autoConfiguring ? 'Checking…' : 'Fix all'}</span>
+              </button>
+            )}
+          </div>
+
+          <div className="rounded-lg bg-m3-card divide-y divide-m3-outline-variant/40">
+            <div className="p-gutter-xl flex items-center justify-between gap-gutter-md">
+              <div className="flex flex-col gap-gutter-xs">
+                <span className="font-title text-title-md text-m3-text">Camera access</span>
+                <span className={`font-body text-body-md ${statusTone(cameraStatus)}`}>
+                  Status: {cameraStatus}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={handleTestCamera}
+                className="inline-flex items-center gap-gutter-xs rounded-full bg-m3-surface-high text-m3-text px-gutter-lg py-gutter-sm font-label text-label-md shrink-0 hover:bg-m3-surface-highest"
+              >
+                <Camera className="w-4 h-4" aria-hidden="true" />
+                <span>Test</span>
               </button>
             </div>
-          )}
 
-          {/* Camera Row */}
-          <div className="px-5 py-3.5 flex items-center justify-between">
-            <div>
-              <p className="text-sm font-extrabold text-theme-text">Camera Access</p>
-              <p className="text-xs text-theme-subtext mt-0.5">Status: {cameraStatus}</p>
+            <div className="p-gutter-xl flex items-center justify-between gap-gutter-md">
+              <div className="flex flex-col gap-gutter-xs">
+                <span className="font-title text-title-md text-m3-text">Alarm notifications</span>
+                <span className={`font-body text-body-md ${statusTone(notificationStatus)}`}>
+                  {notificationStatus}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={handleTestNotification}
+                disabled={notificationTesting}
+                className="inline-flex items-center gap-gutter-xs rounded-full bg-m3-surface-high text-m3-text px-gutter-lg py-gutter-sm font-label text-label-md shrink-0 hover:bg-m3-surface-highest disabled:opacity-60"
+              >
+                <Bell className="w-4 h-4" aria-hidden="true" />
+                <span>{notificationTesting ? 'Sending…' : 'Test'}</span>
+              </button>
             </div>
-            <button
-              onClick={handleTestCamera}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl glass-pill text-theme-text text-xs font-black press-spring"
-            >
-              <Camera size={14} />
-              <span>Test Camera</span>
-            </button>
-          </div>
 
-          {/* Notifications Row */}
-          <div className="px-5 py-3.5 border-t border-theme-border/50 flex items-center justify-between">
-            <div>
-              <p className="text-sm font-extrabold text-theme-text">Alarm Notifications</p>
-              <p className="text-xs text-theme-subtext mt-0.5">Status: {notificationStatus}</p>
+            <div className="p-gutter-xl flex items-center justify-between gap-gutter-md">
+              <div className="flex flex-col gap-gutter-xs">
+                <span className="font-title text-title-md text-m3-text">Background reliability</span>
+                <span className={`font-body text-body-md ${statusTone(batteryStatus)}`}>
+                  Battery saver: {batteryStatus}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={handleRequestBatteryExemption}
+                className={`inline-flex items-center gap-gutter-xs rounded-full px-gutter-lg py-gutter-sm font-label text-label-md shrink-0 ${
+                  batteryStatus.includes('Unrestricted')
+                    ? 'bg-m3-surface-high text-m3-text hover:bg-m3-surface-highest'
+                    : 'bg-m3-primary-btn text-m3-on-primary-btn hover:bg-m3-primary-btn-hover'
+                }`}
+              >
+                <span>{batteryStatus.includes('Unrestricted') ? 'Configure' : 'Allow'}</span>
+              </button>
             </div>
-            <button
-              onClick={handleTestNotification}
-              disabled={notificationTesting}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl glass-pill text-theme-text text-xs font-black press-spring disabled:opacity-50"
-            >
-              <Bell size={14} />
-              <span>{notificationTesting ? 'Testing…' : 'Test Capsule'}</span>
-            </button>
-          </div>
 
-          {/* Background Battery Optimization */}
-          <div className="px-5 py-3.5 border-t border-theme-border/50 flex items-center justify-between">
-            <div className="max-w-[210px]">
-              <p className="text-sm font-extrabold text-theme-text">Background Reliability</p>
-              <p className="text-xs text-theme-subtext mt-0.5">Battery Saver: {batteryStatus}</p>
+            <div className="p-gutter-xl flex items-center justify-between gap-gutter-md">
+              <div className="flex flex-col gap-gutter-xs">
+                <span className="font-title text-title-md text-m3-text">Display over apps</span>
+                <span className={`font-body text-body-md ${statusTone(overlayStatus)}`}>
+                  {overlayStatus.includes('Allowed') ? 'Pop-ups allowed' : `Pop-ups: ${overlayStatus}`}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={handleRequestOverlay}
+                className="inline-flex items-center gap-gutter-xs rounded-full bg-m3-surface-high text-m3-text px-gutter-lg py-gutter-sm font-label text-label-md shrink-0 hover:bg-m3-surface-highest"
+              >
+                <span>Configure</span>
+              </button>
             </div>
-            <button
-              onClick={handleRequestBatteryExemption}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl glass-pill text-theme-text text-xs font-black press-spring"
-            >
-              <ShieldCheck size={14} />
-              <span>Allow</span>
-            </button>
-          </div>
 
-          {/* Display Over Other Apps */}
-          <div className="px-5 py-3.5 border-t border-theme-border/50 flex items-center justify-between">
-            <div className="max-w-[210px]">
-              <p className="text-sm font-extrabold text-theme-text">Display Over Apps</p>
-              <p className="text-xs text-theme-subtext mt-0.5">Pop-ups: {overlayStatus}</p>
+            <div className="p-gutter-xl flex items-center justify-between gap-gutter-md">
+              <div className="flex flex-col gap-gutter-xs">
+                <span className="font-title text-title-md text-m3-text">Exact alarm scheduling</span>
+                <span className={`font-body text-body-md ${statusTone(exactAlarmStatus)}`}>
+                  {exactAlarmStatus.includes('Allowed') ? 'Timing allowed' : `Timing: ${exactAlarmStatus}`}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={handleRequestExactAlarm}
+                className="inline-flex items-center gap-gutter-xs rounded-full bg-m3-surface-high text-m3-text px-gutter-lg py-gutter-sm font-label text-label-md shrink-0 hover:bg-m3-surface-highest"
+              >
+                <span>Configure</span>
+              </button>
             </div>
-            <button
-              onClick={handleRequestOverlay}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl glass-pill text-theme-text text-xs font-black press-spring"
-            >
-              <Smartphone size={14} />
-              <span>Allow</span>
-            </button>
-          </div>
 
-          {/* Exact Alarm Permission */}
-          <div className="px-5 py-3.5 border-t border-theme-border/50 flex items-center justify-between">
-            <div className="max-w-[210px]">
-              <p className="text-sm font-extrabold text-theme-text">Exact Alarm Scheduling</p>
-              <p className="text-xs text-theme-subtext mt-0.5">Timing: {exactAlarmStatus}</p>
+            <div className="p-gutter-xl flex items-center justify-between gap-gutter-md">
+              <div className="flex flex-col gap-gutter-xs">
+                <span className="font-title text-title-md text-m3-text">Lock screen wake</span>
+                <span className={`font-body text-body-md ${statusTone(fullScreenStatus)}`}>
+                  {fullScreenStatus.includes('Allowed') ? 'Screen UI allowed' : `Screen UI: ${fullScreenStatus}`}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={handleRequestFullScreen}
+                className="inline-flex items-center gap-gutter-xs rounded-full bg-m3-surface-high text-m3-text px-gutter-lg py-gutter-sm font-label text-label-md shrink-0 hover:bg-m3-surface-highest"
+              >
+                <span>Configure</span>
+              </button>
             </div>
-            <button
-              onClick={handleRequestExactAlarm}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl glass-pill text-theme-text text-xs font-black press-spring"
-            >
-              <Clock size={14} />
-              <span>Configure</span>
-            </button>
           </div>
+        </section>
+      </main>
 
-          {/* Full Screen Over Lockscreen */}
-          <div className="px-5 py-3.5 border-t border-theme-border/50 flex items-center justify-between">
-            <div className="max-w-[210px]">
-              <p className="text-sm font-extrabold text-theme-text">Lock Screen Wake</p>
-              <p className="text-xs text-theme-subtext mt-0.5">Screen UI: {fullScreenStatus}</p>
-            </div>
-            <button
-              onClick={handleRequestFullScreen}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl glass-pill text-theme-text text-xs font-black press-spring"
-            >
-              <Smartphone size={14} />
-              <span>Allow</span>
-            </button>
-          </div>
-
-
-        </div>
-      </div>
-
-      {/* ── Live Camera Test Modal ── */}
+      {/* Live Camera Test Modal */}
       {isCameraModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-5 animate-fade-in">
-          <div className="w-full max-w-xs bg-[#161722] border border-white/10 rounded-3xl p-5 text-center shadow-2xl text-white sheet-up">
-            <h3 className="text-base font-black text-white mb-1">Camera Test</h3>
-            <p className="text-xs text-neutral-400 mb-3">Live camera feed verification</p>
-            <div className="relative aspect-4/3 bg-black rounded-2xl overflow-hidden border border-white/10 mb-4 shadow-inner">
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-page-margin animate-fade-in">
+          <div className="w-full max-w-xs rounded-xl bg-m3-card border border-m3-outline-variant/40 p-page-margin text-center shadow-card sheet-up">
+            <h3 className="font-title text-title-lg text-m3-text mb-1">Camera test</h3>
+            <p className="font-body text-body-md text-m3-subtext mb-gutter-lg">
+              Live camera feed verification
+            </p>
+            <div className="relative aspect-4/3 bg-black rounded-lg overflow-hidden mb-gutter-lg">
               <video
                 ref={testVideoRef}
                 autoPlay
@@ -608,10 +632,11 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               />
             </div>
             <button
+              type="button"
               onClick={handleCloseCameraTest}
-              className="w-full py-3 bg-blue-600 hover:bg-blue-500 text-white text-xs font-black rounded-2xl transition-all shadow-md press-spring"
+              className="w-full py-gutter-md rounded-full bg-m3-primary-btn text-m3-on-primary-btn font-label text-label-lg transition-colors duration-state-change ease-state-change hover:bg-m3-primary-btn-hover active:scale-95"
             >
-              Done (Camera Working ✓)
+              Done
             </button>
           </div>
         </div>

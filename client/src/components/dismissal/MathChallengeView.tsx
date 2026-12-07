@@ -106,86 +106,95 @@ export const MathChallengeView: React.FC<MathChallengeViewProps> = ({
   };
 
   return (
-    <div className="w-full flex flex-col items-center select-none text-center animate-fade-in">
-      <div className="flex items-center space-x-2 text-xs uppercase tracking-wider text-theme-subtext mb-2 font-black">
-        <Calculator size={14} className="text-blue-500" />
-        <span>COGNITIVE WAKE-UP CHALLENGE</span>
+    <div className="w-full flex flex-col items-center select-none text-center gap-gutter-xl animate-fade-in">
+      <div className="flex flex-col items-center gap-gutter-sm">
+        <div className="inline-flex items-center gap-gutter-xs font-label text-label-md text-m3-primary-text">
+          <Calculator className="w-4 h-4" aria-hidden="true" />
+          <span>Math puzzle</span>
+        </div>
+        <h2 className="font-headline text-headline-md text-m3-text">
+          Solve to silence alarm
+        </h2>
       </div>
 
-      <h2 className="text-2xl font-black tracking-tight text-theme-text mb-1">
-        Solve to Silence Alarm
-      </h2>
-
       {/* Progress Indicators */}
-      <div className="flex items-center space-x-2 mb-6">
+      <div className="flex items-center gap-gutter-sm">
         {questions.map((_, idx) => (
           <span
             key={idx}
             className={`w-12 h-2 rounded-full transition-all duration-300 ${
               idx < currentIndex
-                ? 'bg-blue-600 shadow-sm shadow-blue-500/30'
+                ? 'bg-m3-secondary'
                 : idx === currentIndex
-                ? 'bg-blue-400 animate-pulse'
-                : 'bg-theme-border'
+                ? 'bg-m3-primary-btn animate-pulse'
+                : 'bg-m3-card'
             }`}
           />
         ))}
       </div>
 
       {/* Question Equation Display */}
-      <div className="w-full max-w-xs rounded-3xl p-5 mb-5 card-premium text-center">
-        <div className="text-3xl font-black tracking-tight font-tabular text-theme-text mb-3">
+      <div className="w-full max-w-xs rounded-xl bg-m3-card p-gutter-xl text-center">
+        <div className="font-display text-display-lg-mobile text-m3-text tabular-nums mb-gutter-md">
           {currentQ.text} = ?
         </div>
         <div
-          className={`h-12 text-2xl font-black border-b-2 flex items-center justify-center font-tabular transition-colors ${
+          className={`h-12 font-display text-headline-md border-b-2 flex items-center justify-center tabular-nums transition-colors ${
             hasError
-              ? 'border-red-500 text-red-500'
-              : 'border-blue-500 text-theme-text'
+              ? 'border-m3-error text-m3-error'
+              : 'border-m3-primary-btn text-m3-text'
           }`}
         >
-          {currentInput || <span className="opacity-30 text-lg">Enter answer</span>}
+          {currentInput || (
+            <span className="font-body text-body-md text-m3-subtext opacity-60">
+              Enter answer
+            </span>
+          )}
         </div>
         {hasError && (
-          <span className="text-xs text-red-500 font-bold block mt-2 animate-shake">
-            Incorrect answer. Try again!
+          <span className="font-label text-label-md text-m3-error block mt-gutter-sm animate-shake">
+            Incorrect answer. Try again.
           </span>
         )}
       </div>
 
       {/* Numeric Keypad */}
-      <div className="w-full max-w-xs grid grid-cols-3 gap-2.5">
+      <div className="w-full max-w-xs grid grid-cols-3 gap-gutter-sm">
         {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((digit) => (
           <button
             key={digit}
+            type="button"
             onClick={() => handleDigit(digit)}
-            className="h-14 rounded-2xl glass-card text-2xl font-black font-tabular text-theme-text press-spring shadow-sm flex items-center justify-center"
+            className="h-14 rounded-lg bg-m3-card font-display text-title-lg text-m3-text tabular-nums transition-colors duration-state-change hover:bg-m3-surface active:scale-95 flex items-center justify-center"
           >
             {digit}
           </button>
         ))}
 
         <button
+          type="button"
           onClick={handleBackspace}
-          className="h-14 rounded-2xl glass-card flex items-center justify-center text-theme-subtext press-spring shadow-sm"
+          className="h-14 rounded-lg bg-m3-card flex items-center justify-center text-m3-subtext transition-colors duration-state-change hover:bg-m3-surface active:scale-95"
           aria-label="Backspace"
         >
-          <Delete size={22} />
+          <Delete className="w-5 h-5" />
         </button>
 
         <button
+          type="button"
           onClick={() => handleDigit('0')}
-          className="h-14 rounded-2xl glass-card text-2xl font-black font-tabular text-theme-text press-spring shadow-sm flex items-center justify-center"
+          className="h-14 rounded-lg bg-m3-card font-display text-title-lg text-m3-text tabular-nums transition-colors duration-state-change hover:bg-m3-surface active:scale-95 flex items-center justify-center"
         >
           0
         </button>
 
         <button
+          type="button"
           onClick={handleSubmit}
-          className="h-14 rounded-2xl bg-blue-600 text-white flex items-center justify-center press-pop shadow-lg shadow-blue-500/30 font-black"
+          className="h-14 rounded-lg bg-m3-primary-btn text-m3-on-primary-btn flex items-center justify-center transition-colors duration-state-change hover:bg-m3-primary-btn-hover active:scale-95"
           aria-label="Submit Answer"
         >
-          <Check size={24} strokeWidth={2.6} />
+          <Check className="w-6 h-6" strokeWidth={2.5} />
         </button>
       </div>
     </div>

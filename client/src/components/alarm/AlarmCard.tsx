@@ -1,274 +1,213 @@
-import React, { useState, useRef, useMemo } from 'react';
+import React, { useState, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { Alarm } from '../../types/alarm';
-import { Trash2, Dumbbell, Smartphone, Calculator, Sun, Scan } from 'lucide-react';
-import { formatTime12h } from '../../utils/timeFormat';
+import {
+  Calculator,
+  ScanLine,
+  Dumbbell,
+  Sun,
+  Smartphone,
+  Shuffle,
+  Trash2,
+} from 'lucide-react';
+import { Alarm, DismissalType } from '../../types/alarm';
 import { Haptics } from '../../services/HapticFeedback';
 
 interface AlarmCardProps {
   alarm: Alarm;
   onToggle: (id: string) => void;
   onEdit: (alarm: Alarm) => void;
-  onDelete?: (id: string) => void;
+  onDelete: (id: string) => void;
 }
 
-const DAYS_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-const taskMeta: Record<
-  string,
-  { label: string; icon: React.ReactNode; bg: string; text: string; border: string }
-> = {
-  PUSHUP_MATH: {
-    label: 'Push-ups',
-    icon: <Dumbbell size={12} strokeWidth={2.4} />,
-    bg: 'bg-purple-500/10',
-    text: 'text-purple-400',
-    border: 'border-purple-500/20',
-  },
-  CLICK_SHAKE: {
-    label: 'Taps + Shake',
-    icon: <Smartphone size={12} strokeWidth={2.4} />,
-    bg: 'bg-amber-500/10',
-    text: 'text-amber-400',
-    border: 'border-amber-500/20',
-  },
-  MATH: {
-    label: 'Math Puzzles',
-    icon: <Calculator size={12} strokeWidth={2.4} />,
-    bg: 'bg-emerald-500/10',
-    text: 'text-emerald-400',
-    border: 'border-emerald-500/20',
-  },
-  BRIGHTNESS: {
-    label: 'Turn on Lights',
-    icon: <Sun size={12} strokeWidth={2.4} />,
-    bg: 'bg-yellow-500/10',
-    text: 'text-yellow-400',
-    border: 'border-yellow-500/20',
-  },
-  OBJECT_MATCH: {
-    label: 'Scan Object',
-    icon: <Scan size={12} strokeWidth={2.4} />,
-    bg: 'bg-sky-500/10',
-    text: 'text-sky-400',
-    border: 'border-sky-500/20',
-  },
-};
+function formatDaysLabel(daysOfWeek: number[]): string {
+  if (!daysOfWeek || daysOfWeek.length === 0) return 'Once';
+  if (daysOfWeek.length === 7) return 'Every day';
+  const sorted = [...daysOfWeek].sort((a, b) => a - b);
+  if (sorted.length === 5 && sorted.join(',') === '1,2,3,4,5') return 'Weekdays';
+  if (sorted.length === 2 && sorted.join(',') === '0,6') return 'Weekends';
+  return sorted.map((d) => DAY_NAMES[d] ?? '').filter(Boolean).join(', ');
+}
 
-export const AlarmCard: React.FC<AlarmCardProps> = React.memo(({ alarm, onToggle, onEdit, onDelete }) => {
-  const [showDeleteModal, setShowDeleteModal] = useState(false);
-  const [pressed, setPressed] = useState(false);
-  const longPressTimerRef = useRef<NodeJS.Timeout | null>(null);
-  const isLongPressRef = useRef(false);
-  const touchStartPosRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
+function getTaskMeta(dismissalType: DismissalType, alarm: Alarm) {
+  switch (dismissalType) {
+    case 'MATH':
+      return { icon: Calculator, label: 'Math puzzle' };
+    case 'OBJECT_MATCH':
+      return {
+        icon: ScanLine,
+        label: alarm.targetLocation ? `Scan ${alarm.targetLocation}` : 'Scan object',
+      };
+    case 'PUSHUP_MATH':
+      return { icon: Dumbbell, label: `${alarm.pushupTarget || 10} Push-ups` };
+    case 'BRIGHTNESS':
+      return { icon: Sun, label: 'Light sensor' };
+    case 'CLICK_SHAKE':
+      return { icon: Smartphone, label: 'Tap & shake' };
+    case 'FACE_AWAY':
+      return { icon: Smartphone, label: 'Put phone away' };
+    case 'RANDOM':
+    default:
+      return { icon: Shuffle, label: 'Random challenge' };
+  }
+}
 
-  const { timeStr, period } = useMemo(() => formatTime12h(alarm.time), [alarm.time]);
+export const AlarmCard: React.FC<AlarmCardProps> = React.memo(({
+  alarm,
+  onToggle,
+  onEdit,
+  onDelete,
+}) => {
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const didLongPress = useRef(false);
 
-  const subtitle = useMemo(() => {
-    if (alarm.daysOfWeek.length === 0) return 'Ring once';
-    if (alarm.daysOfWeek.length === 7) return 'Every day';
-    if (alarm.daysOfWeek.length === 5 && [1, 2, 3, 4, 5].every((d) => alarm.daysOfWeek.includes(d)))
-      return 'Weekdays';
-    if (alarm.daysOfWeek.length === 2 && [0, 6].every((d) => alarm.daysOfWeek.includes(d)))
-      return 'Weekends';
-    return alarm.daysOfWeek.map((d) => DAYS_SHORT[d]).join(', ');
-  }, [alarm.daysOfWeek]);
+  const [hStr, mStr] = alarm.time.split(':');
+  const h24 = parseInt(hStr, 10) || 0;
+  const ampm = h24 >= 12 ? 'PM' : 'AM';
+  const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+  const displayTime = `${String(h12).padStart(2, '0')}:${mStr || '00'}`;
 
-  const task = taskMeta[alarm.dismissalType] ?? taskMeta['PUSHUP_MATH'];
+  const daysLabel = formatDaysLabel(alarm.daysOfWeek);
+  const subtitle = alarm.label ? `${alarm.label} · ${daysLabel}` : daysLabel;
 
-  const handleTouchStart = (e: React.TouchEvent | React.MouseEvent) => {
-    isLongPressRef.current = false;
-    setPressed(true);
-    const clientX = 'touches' in e ? e.touches[0].clientX : (e as React.MouseEvent).clientX;
-    const clientY = 'touches' in e ? e.touches[0].clientY : (e as React.MouseEvent).clientY;
-    touchStartPosRef.current = { x: clientX, y: clientY };
+  const { icon: TaskIcon, label: taskLabel } = getTaskMeta(alarm.dismissalType, alarm);
 
-    longPressTimerRef.current = setTimeout(() => {
-      isLongPressRef.current = true;
-      Haptics.heavy();
-      setPressed(false);
-      setShowDeleteModal(true);
-    }, 480);
+  const startLongPress = () => {
+    didLongPress.current = false;
+    longPressTimer.current = setTimeout(() => {
+      didLongPress.current = true;
+      Haptics.medium();
+      setShowDeleteConfirm(true);
+    }, 550);
   };
 
-  const handleTouchEnd = () => {
-    setPressed(false);
-    if (longPressTimerRef.current) {
-      clearTimeout(longPressTimerRef.current);
-      longPressTimerRef.current = null;
+  const clearLongPress = () => {
+    if (longPressTimer.current) {
+      clearTimeout(longPressTimer.current);
+      longPressTimer.current = null;
     }
   };
 
-  const handleTouchMove = (e: React.TouchEvent) => {
-    if (!longPressTimerRef.current) return;
-    const diffX = Math.abs(e.touches[0].clientX - touchStartPosRef.current.x);
-    const diffY = Math.abs(e.touches[0].clientY - touchStartPosRef.current.y);
-    if (diffX > 8 || diffY > 8) {
-      setPressed(false);
-      clearTimeout(longPressTimerRef.current);
-      longPressTimerRef.current = null;
-    }
-  };
-
-  const handleClick = () => {
-    if (isLongPressRef.current) {
-      isLongPressRef.current = false;
+  const handleCardClick = () => {
+    if (didLongPress.current) {
+      didLongPress.current = false;
       return;
     }
     Haptics.light();
     onEdit(alarm);
   };
 
-  const handleContextMenu = (e: React.MouseEvent) => {
-    e.preventDefault();
-    Haptics.heavy();
-    setShowDeleteModal(true);
-  };
-
-  const confirmDelete = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    Haptics.error();
-    setShowDeleteModal(false);
-    onDelete?.(alarm.id);
-  };
-
-  const handleToggle = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    Haptics.selection();
-    onToggle(alarm.id);
-  };
-
   return (
     <>
-      <div
-        onClick={handleClick}
-        onTouchStart={handleTouchStart}
-        onTouchEnd={handleTouchEnd}
-        onTouchMove={handleTouchMove}
-        onMouseDown={handleTouchStart}
-        onMouseUp={handleTouchEnd}
-        onContextMenu={handleContextMenu}
-        style={{
-          transform: pressed ? 'scale(0.975)' : 'scale(1)',
-          transition: pressed
-            ? 'transform 90ms cubic-bezier(0.34,1.56,0.64,1), opacity 90ms ease, box-shadow 90ms ease'
-            : 'transform 260ms cubic-bezier(0.34,1.56,0.64,1), opacity 260ms ease, box-shadow 260ms ease',
-          opacity: pressed ? 0.88 : alarm.isEnabled ? 1 : 0.58,
+      <article
+        onClick={handleCardClick}
+        onTouchStart={startLongPress}
+        onTouchEnd={clearLongPress}
+        onTouchMove={clearLongPress}
+        onMouseDown={startLongPress}
+        onMouseUp={clearLongPress}
+        onMouseLeave={clearLongPress}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          Haptics.medium();
+          setShowDeleteConfirm(true);
         }}
-        className={`
-          w-full rounded-[26px] p-5 mb-3.5 cursor-pointer select-none
-          card-premium
-          ${alarm.isEnabled ? 'ring-1 ring-blue-500/10' : ''}
-        `}
+        className={`rounded-lg p-gutter-xl flex items-center justify-between gap-gutter-lg transition-colors duration-state-change ease-state-change cursor-pointer ${
+          alarm.isEnabled
+            ? 'bg-m3-card hover:bg-m3-surface'
+            : 'bg-m3-card-muted hover:bg-m3-card'
+        }`}
       >
-        <div className="flex items-center justify-between">
-          {/* ── Left: Time & Information ── */}
-          <div className="flex-1 pr-4 min-w-0">
-            <div className="flex items-baseline space-x-2">
-              <span
-                className={`text-[46px] leading-none font-black tracking-tight font-tabular transition-colors duration-220 ${
-                  alarm.isEnabled ? 'text-theme-text' : 'text-theme-muted'
-                }`}
-              >
-                {timeStr}
-              </span>
-              <span
-                className={`text-sm font-bold tracking-wider uppercase transition-colors duration-220 ${
-                  alarm.isEnabled ? 'text-blue-500' : 'text-theme-muted'
-                }`}
-              >
-                {period}
-              </span>
-            </div>
-
-            {/* Label, Schedule & Task Badge */}
-            <div className="mt-2.5 flex flex-wrap items-center gap-2">
-              {alarm.label && alarm.label !== 'Alarm' && (
-                <span className="text-xs font-bold text-theme-text truncate max-w-[140px]">
-                  {alarm.label}
-                </span>
-              )}
-
-              <span className="text-xs text-theme-subtext font-medium">{subtitle}</span>
-
-              <div
-                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border transition-colors ${task.bg} ${task.text} ${task.border}`}
-              >
-                {task.icon}
-                <span>
-                  {task.label}
-                  {alarm.dismissalType === 'PUSHUP_MATH' ? ' ×10' : ''}
-                </span>
-              </div>
-            </div>
+        <div className="flex flex-col gap-gutter-sm min-w-0">
+          <div className="flex items-baseline gap-gutter-xs">
+            <h3 className="font-display text-headline-lg-mobile text-m3-text tabular-nums">
+              {displayTime}
+            </h3>
+            <span className="font-label text-label-md text-m3-subtext">{ampm}</span>
           </div>
 
-          {/* ── Right: Tactile Spring Toggle Switch ── */}
-          <div onClick={handleToggle} className="shrink-0 press-spring pl-1">
-            <div
-              className={`
-                w-[54px] h-[32px] rounded-full relative p-[3px] flex items-center cursor-pointer
-                toggle-track
-                ${
-                  alarm.isEnabled
-                    ? 'bg-blue-600 shadow-[0_0_16px_rgba(37,99,235,0.45)]'
-                    : 'bg-[var(--toggle-off)]'
-                }
-              `}
+          <p className="font-body text-body-md text-m3-subtext truncate">{subtitle}</p>
+
+          <div className="pt-gutter-xs">
+            <span
+              className={`inline-flex items-center gap-gutter-xs rounded-full bg-m3-surface-high px-gutter-md py-gutter-xs font-label text-label-md ${
+                alarm.isEnabled ? 'text-m3-primary-text' : 'text-m3-subtext'
+              }`}
             >
-              <div
-                className={`
-                  w-[26px] h-[26px] rounded-full bg-white toggle-thumb shadow-md
-                  ${alarm.isEnabled ? 'translate-x-[22px]' : 'translate-x-0'}
-                `}
-              />
-            </div>
+              <TaskIcon className="w-3.5 h-3.5 shrink-0" strokeWidth={2.1} aria-hidden="true" />
+              <span>{taskLabel}</span>
+            </span>
           </div>
         </div>
-      </div>
 
-      {/* ── Long-Press Delete Modal (Mounted directly to body via portal to prevent overlapping/clipping) ── */}
-      {showDeleteModal &&
+        <div className="shrink-0" onClick={(e) => e.stopPropagation()}>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={alarm.isEnabled}
+            aria-label={`Enable ${displayTime} ${ampm} alarm`}
+            onClick={(e) => {
+              e.stopPropagation();
+              Haptics.medium();
+              onToggle(alarm.id);
+            }}
+            className={`relative inline-flex h-8 w-14 shrink-0 cursor-pointer items-center rounded-full p-1 transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-m3-primary-btn ${
+              alarm.isEnabled ? 'bg-m3-primary-btn' : 'bg-m3-toggle-off'
+            }`}
+          >
+            <span
+              className={`pointer-events-none inline-block h-6 w-6 rounded-full transition-transform duration-state-change ease-state-change ${
+                alarm.isEnabled
+                  ? 'translate-x-6 bg-m3-toggle-thumb-on'
+                  : 'translate-x-0 bg-m3-toggle-thumb-off'
+              }`}
+            />
+          </button>
+        </div>
+      </article>
+
+      {showDeleteConfirm &&
         createPortal(
           <div
-            onClick={() => setShowDeleteModal(false)}
-            className="fixed inset-0 z-[100] flex items-center justify-center p-5 animate-fade-in"
-            style={{
-              backgroundColor: 'var(--surface-overlay)',
-              backdropFilter: 'blur(8px)',
-              WebkitBackdropFilter: 'blur(8px)',
-            }}
+            className="fixed inset-0 z-50 flex items-center justify-center p-page-margin bg-black/60 backdrop-blur-sm animate-fade-in"
+            onClick={() => setShowDeleteConfirm(false)}
           >
             <div
+              className="w-full max-w-xs rounded-xl bg-m3-card p-page-margin border border-m3-outline-variant/40 shadow-card flex flex-col gap-gutter-lg animate-scale-in"
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-xs sm:max-w-sm rounded-[32px] p-6 text-center shadow-2xl space-y-4 animate-scale-in bg-theme-card border border-theme-card-border text-theme-text"
             >
-              <div className="w-14 h-14 rounded-2xl bg-red-500/15 border border-red-500/25 text-red-500 flex items-center justify-center mx-auto shadow-inner">
-                <Trash2 size={26} />
+              <div className="flex items-center gap-gutter-md">
+                <div className="w-10 h-10 rounded-full bg-m3-error-container text-m3-on-error-container flex items-center justify-center shrink-0">
+                  <Trash2 className="w-5 h-5" aria-hidden="true" />
+                </div>
+                <div>
+                  <h4 className="font-title text-title-md text-m3-text">Delete alarm?</h4>
+                  <p className="font-body text-body-md text-m3-subtext">
+                    {displayTime} {ampm} {alarm.label ? `· ${alarm.label}` : ''}
+                  </p>
+                </div>
               </div>
-              <div>
-                <h3 className="text-xl font-black text-theme-text">Delete Alarm?</h3>
-                <p className="text-xs text-theme-subtext mt-1.5 leading-relaxed">
-                  Remove the{' '}
-                  <strong className="text-theme-text font-semibold">
-                    {timeStr} {period}
-                  </strong>{' '}
-                  alarm{alarm.label && alarm.label !== 'Alarm' ? ` — "${alarm.label}"` : ''}?
-                </p>
-              </div>
-              <div className="space-y-2.5 pt-2">
+
+              <div className="flex items-center justify-end gap-gutter-sm">
                 <button
-                  onClick={confirmDelete}
-                  className="w-full py-3.5 bg-red-600 hover:bg-red-500 text-white rounded-2xl text-sm font-black transition-all shadow-lg shadow-red-600/30 press-spring flex items-center justify-center gap-2"
-                >
-                  <Trash2 size={16} />
-                  <span>Delete Alarm</span>
-                </button>
-                <button
-                  onClick={() => setShowDeleteModal(false)}
-                  className="w-full py-3 bg-theme-border/50 hover:bg-theme-border text-theme-subtext hover:text-theme-text rounded-2xl text-sm font-bold transition-colors press-spring"
+                  type="button"
+                  onClick={() => setShowDeleteConfirm(false)}
+                  className="rounded-full bg-m3-surface-high text-m3-text px-gutter-lg py-gutter-sm font-label text-label-md hover:bg-m3-surface-highest"
                 >
                   Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    Haptics.heavy();
+                    setShowDeleteConfirm(false);
+                    onDelete(alarm.id);
+                  }}
+                  className="rounded-full bg-m3-error text-white dark:text-black px-gutter-lg py-gutter-sm font-label text-label-md"
+                >
+                  Delete
                 </button>
               </div>
             </div>
@@ -278,3 +217,5 @@ export const AlarmCard: React.FC<AlarmCardProps> = React.memo(({ alarm, onToggle
     </>
   );
 });
+
+AlarmCard.displayName = 'AlarmCard';

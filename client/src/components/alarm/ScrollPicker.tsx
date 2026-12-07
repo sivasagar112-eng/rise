@@ -311,10 +311,10 @@ export const ScrollPicker: React.FC<ScrollPickerProps> = ({
         }}
       >
         <span
-          className={`font-black tracking-tight transition-all duration-150 ${
+          className={`tabular-nums transition-all duration-150 ${
             isSelected
-              ? 'text-4xl sm:text-[42px] text-theme-text font-black drop-shadow-sm'
-              : 'text-3xl text-theme-muted font-bold'
+              ? 'font-display text-display-lg-mobile text-m3-text'
+              : 'font-mono text-mono-md text-m3-subtext'
           }`}
         >
           {item}
@@ -344,13 +344,11 @@ export const ScrollPicker: React.FC<ScrollPickerProps> = ({
     >
       {/* Center Magnifier Lens / Band */}
       <div
-        className="absolute w-full rounded-2xl pointer-events-none bg-blue-500/10 border border-blue-500/25 shadow-sm"
+        className="absolute w-full rounded-lg pointer-events-none bg-m3-surface-high"
         style={{
           height: itemHeight,
           top: '50%',
           transform: 'translateY(-50%)',
-          backdropFilter: 'blur(8px)',
-          WebkitBackdropFilter: 'blur(8px)',
           zIndex: 0,
         }}
       />

@@ -13,6 +13,10 @@ export function useTheme() {
       root.classList.add('light');
       root.classList.remove('dark');
     }
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) {
+      metaTheme.setAttribute('content', theme === 'dark' ? '#111316' : '#E2E2E6');
+    }
     StorageService.saveTheme(theme);
   }, [theme]);
 

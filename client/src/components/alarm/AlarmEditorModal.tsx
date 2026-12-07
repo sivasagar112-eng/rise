@@ -1,6 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { Alarm, DismissalType } from '../../types/alarm';
-import { X, Trash2, Dumbbell, Smartphone, Calculator, Sun, Scan, Shuffle } from 'lucide-react';
+import { X, Trash2, Dumbbell, Smartphone, Calculator, Sun, ScanLine, Shuffle } from 'lucide-react';
 import { ScrollPicker } from './ScrollPicker';
 import { Haptics } from '../../services/HapticFeedback';
 import { pickRandomAutoTask, recordLastAssignedTask } from '../../utils/taskRandomizer';
@@ -12,65 +12,47 @@ interface AlarmEditorModalProps {
   onClose: () => void;
 }
 
+const HOURS_12 = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0'));
+const MINUTES_60 = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'));
+
 const TASK_META: Record<
   DismissalType,
-  { label: string; desc: string; icon: React.ReactNode; bg: string; text: string; border: string }
+  { label: string; desc: string; icon: React.ReactNode }
 > = {
   PUSHUP_MATH: {
-    label: 'Push-ups',
-    desc: '10 reps tracked with AI camera form detection',
-    icon: <Dumbbell size={18} strokeWidth={2.4} />,
-    bg: 'bg-purple-500/10',
-    text: 'text-purple-400',
-    border: 'border-purple-500/20',
+    label: '10 Push-ups',
+    desc: '10 reps tracked with AI camera form detection.',
+    icon: <Dumbbell className="w-5 h-5" strokeWidth={2.2} />,
   },
   CLICK_SHAKE: {
-    label: 'Taps & Shake',
-    desc: '100 rapid screen taps + physical phone shake',
-    icon: <Smartphone size={18} strokeWidth={2.4} />,
-    bg: 'bg-amber-500/10',
-    text: 'text-amber-400',
-    border: 'border-amber-500/20',
+    label: 'Taps & shake',
+    desc: '100 rapid screen taps + physical phone shake.',
+    icon: <Smartphone className="w-5 h-5" strokeWidth={2.2} />,
   },
   MATH: {
-    label: 'Math Puzzles',
-    desc: '3 mental arithmetic questions to activate your brain',
-    icon: <Calculator size={18} strokeWidth={2.4} />,
-    bg: 'bg-emerald-500/10',
-    text: 'text-emerald-400',
-    border: 'border-emerald-500/20',
+    label: 'Math puzzle',
+    desc: '3 mental arithmetic questions to wake up.',
+    icon: <Calculator className="w-5 h-5" strokeWidth={2.2} />,
   },
   BRIGHTNESS: {
-    label: 'Turn on Lights',
-    desc: 'Expose camera to room light to prove you are awake',
-    icon: <Sun size={18} strokeWidth={2.4} />,
-    bg: 'bg-yellow-500/10',
-    text: 'text-yellow-400',
-    border: 'border-yellow-500/20',
+    label: 'Turn on lights',
+    desc: 'Expose camera to room light to prove you are awake.',
+    icon: <Sun className="w-5 h-5" strokeWidth={2.2} />,
   },
   OBJECT_MATCH: {
-    label: 'Scan Household Object',
-    desc: 'AI object scan (mug, sink, book, plant, chair)',
-    icon: <Scan size={18} strokeWidth={2.4} />,
-    bg: 'bg-sky-500/10',
-    text: 'text-sky-400',
-    border: 'border-sky-500/20',
+    label: 'Scan book',
+    desc: 'AI object scan (mug, sink, book, plant, chair).',
+    icon: <ScanLine className="w-5 h-5" strokeWidth={2.2} />,
   },
   RANDOM: {
-    label: 'Random Challenge',
-    desc: 'Surprise challenge among all 5 tasks at ringing',
-    icon: <Shuffle size={18} strokeWidth={2.4} />,
-    bg: 'bg-blue-500/10',
-    text: 'text-blue-400',
-    border: 'border-blue-500/20',
+    label: 'Random challenge',
+    desc: 'Surprise challenge among all 5 tasks at ringing.',
+    icon: <Shuffle className="w-5 h-5" strokeWidth={2.2} />,
   },
   FACE_AWAY: {
-    label: 'Taps & Shake',
-    desc: '100 rapid screen taps',
-    icon: <Smartphone size={18} strokeWidth={2.4} />,
-    bg: 'bg-amber-500/10',
-    text: 'text-amber-400',
-    border: 'border-amber-500/20',
+    label: 'Taps & shake',
+    desc: '100 rapid screen taps + physical phone shake.',
+    icon: <Smartphone className="w-5 h-5" strokeWidth={2.2} />,
   },
 };
 
@@ -122,12 +104,10 @@ export const AlarmEditorModal: React.FC<AlarmEditorModalProps> = ({
     );
   };
 
-  const setDaysPreset = (preset: 'all' | 'weekdays' | 'weekends' | 'none') => {
+  const setDaysPreset = (preset: 'all' | 'weekdays') => {
     Haptics.selection();
     if (preset === 'all') setDaysOfWeek([0, 1, 2, 3, 4, 5, 6]);
-    else if (preset === 'weekdays') setDaysOfWeek([1, 2, 3, 4, 5]);
-    else if (preset === 'weekends') setDaysOfWeek([0, 6]);
-    else setDaysOfWeek([]);
+    else setDaysOfWeek([1, 2, 3, 4, 5]);
   };
 
   const handleClose = () => {
@@ -174,299 +154,264 @@ export const AlarmEditorModal: React.FC<AlarmEditorModalProps> = ({
     }
   };
 
+  const taskInfo = TASK_META[assignedTask] || TASK_META.MATH;
+
   return (
     <div
       onClick={handleClose}
-      className="fixed inset-0 z-50 animate-fade-in"
-      style={{
-        backgroundColor: 'var(--surface-overlay)',
-        backdropFilter: 'blur(16px)',
-        WebkitBackdropFilter: 'blur(16px)',
-      }}
+      className="fixed inset-0 z-50 bg-m3-bg overflow-y-auto select-none animate-fade-in"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full h-full select-none overflow-y-auto bg-theme-bg text-theme-text flex flex-col sheet-up scroll-container"
+        className="min-h-screen w-full max-w-md mx-auto bg-m3-bg px-page-margin pt-[max(24px,env(safe-area-inset-top))] pb-[max(24px,env(safe-area-inset-bottom))] flex flex-col justify-between gap-gutter-xl sheet-up"
       >
-        {/* ── Gesture Drag Handle ── */}
-        <div
+        {/* Header */}
+        <header
           onTouchStart={handleTouchStart}
           onTouchEnd={handleTouchEnd}
-          className="pt-3 pb-1 flex justify-center cursor-pointer shrink-0"
+          className="flex items-center justify-between gap-gutter-md pt-2"
         >
-          <div className="w-12 h-1.5 rounded-full bg-theme-border opacity-70 transition-opacity hover:opacity-100" />
-        </div>
+          <h1 className="font-headline text-headline-lg-mobile text-m3-text">
+            {alarm ? 'Edit alarm' : 'Set alarm'}
+          </h1>
 
-        {/* ════════════════════════════════════════════
-             PAGE 1: SET ALARM TIME & SCHEDULE
-             ════════════════════════════════════════════ */}
-          <div className="flex flex-col flex-1">
-            {/* Header */}
-            <div
-              onTouchStart={handleTouchStart}
-              onTouchEnd={handleTouchEnd}
-              className="sticky top-0 z-10 backdrop-blur-xl border-b border-theme-border px-6 pt-3 pb-4 bg-theme-bg/95"
+          <div className="flex items-center gap-gutter-sm">
+            {alarm && onDelete && (
+              <button
+                type="button"
+                onClick={() => {
+                  Haptics.heavy();
+                  onDelete(alarm.id);
+                }}
+                aria-label="Delete alarm"
+                className="inline-flex items-center justify-center w-10 h-10 shrink-0 rounded-full bg-m3-error-container text-m3-on-error-container transition-colors duration-state-change ease-state-change active:scale-95"
+              >
+                <Trash2 className="w-[18px] h-[18px]" aria-hidden="true" />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={handleClose}
+              aria-label="Close set alarm"
+              className="inline-flex items-center justify-center w-10 h-10 shrink-0 rounded-full bg-m3-header-btn text-m3-text transition-colors duration-state-change ease-state-change hover:bg-m3-surface-high active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-m3-primary-btn"
             >
-              <div className="flex items-start justify-between">
-                <div>
-                  <div className="flex items-center gap-2 mb-1.5">
-                    <span className="text-[10px] font-bold tracking-widest uppercase text-theme-subtext">
-                      {alarm ? 'Edit Alarm' : 'New Alarm'}
-                    </span>
-                  </div>
-                  <h2 className="text-3xl font-black tracking-tight text-theme-text leading-none">
-                    {alarm ? 'Configure' : 'Set Alarm'}
-                  </h2>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleClose}
-                  aria-label="Close"
-                  className="mt-1 w-10 h-10 flex items-center justify-center rounded-full glass-pill text-theme-subtext hover:text-theme-text press-spring transition-colors"
-                >
-                  <X size={18} />
-                </button>
+              <X className="w-[18px] h-[18px]" aria-hidden="true" />
+            </button>
+          </div>
+        </header>
+
+        {/* Main Form */}
+        <main className="flex flex-col gap-gutter-xl">
+          {/* Time Wheel Card */}
+          <section
+            aria-label="Alarm time"
+            className="rounded-xl bg-m3-card p-gutter-xl flex items-center justify-between gap-gutter-lg"
+          >
+            <div className="flex-1 grid grid-cols-[1fr_auto_1fr] items-center text-center gap-gutter-sm">
+              {/* Hour */}
+              <div className="flex flex-col items-center gap-gutter-xs">
+                <ScrollPicker
+                  items={HOURS_12}
+                  selectedIndex={hour12 - 1}
+                  onChange={(index) => setHour12(index + 1)}
+                  itemHeight={52}
+                />
+                <span className="font-label text-label-md text-m3-subtext">Hour</span>
+              </div>
+
+              <span className="font-display text-display-lg-mobile text-m3-subtext pb-6">:</span>
+
+              {/* Minute */}
+              <div className="flex flex-col items-center gap-gutter-xs">
+                <ScrollPicker
+                  items={MINUTES_60}
+                  selectedIndex={parseInt(minute, 10) || 0}
+                  onChange={(index) => setMinute(String(index).padStart(2, '0'))}
+                  itemHeight={52}
+                />
+                <span className="font-label text-label-md text-m3-subtext">Min</span>
               </div>
             </div>
 
-            {/* Body */}
-            <div className="px-6 py-5 space-y-6 animate-fade-in flex-1">
-              {/* Centered 3D Wheel Time Picker */}
-              <div className="flex flex-col items-center py-2">
-                <p className="text-[10px] font-bold tracking-widest uppercase text-theme-subtext mb-3">
-                  Wake-Up Time
-                </p>
-                <div className="inline-flex items-center justify-center gap-3 p-4 rounded-3xl bg-theme-card border border-theme-card-border shadow-card">
-                  {/* Hour */}
-                  <div className="flex flex-col items-center w-20">
-                    <ScrollPicker
-                      items={Array.from({ length: 12 }, (_, i) => String(i + 1))}
-                      selectedIndex={hour12 - 1}
-                      onChange={(index) => setHour12(index + 1)}
-                    />
-                    <span className="text-[10px] text-theme-subtext mt-2 uppercase font-extrabold tracking-widest">
-                      Hour
-                    </span>
-                  </div>
-
-                  <span className="text-4xl font-extralight text-theme-subtext pb-5 select-none animate-colon">
-                    :
-                  </span>
-
-                  {/* Minute */}
-                  <div className="flex flex-col items-center w-20">
-                    <ScrollPicker
-                      items={Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'))}
-                      selectedIndex={parseInt(minute, 10) || 0}
-                      onChange={(index) => setMinute(String(index).padStart(2, '0'))}
-                    />
-                    <span className="text-[10px] text-theme-subtext mt-2 uppercase font-extrabold tracking-widest">
-                      Min
-                    </span>
-                  </div>
-
-                  {/* AM / PM Segmented Control */}
-                  <div className="flex flex-col gap-1.5 ml-1 p-1 rounded-2xl bg-theme-bg border border-theme-border">
-                    {(['AM', 'PM'] as const).map((p) => {
-                      const isSelected = period === p;
-                      return (
-                        <button
-                          key={p}
-                          type="button"
-                          onClick={() => {
-                            Haptics.selection();
-                            setPeriod(p);
-                          }}
-                          className={`px-4 py-2.5 text-xs font-black rounded-xl press-spring transition-all duration-200 ${
-                            isSelected
-                              ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/30'
-                              : 'text-theme-subtext hover:text-theme-text'
-                          }`}
-                        >
-                          {p}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
-
-              {/* Repeat Days Selector */}
-              <div>
-                <div className="flex items-center justify-between mb-2.5">
-                  <label className="text-[10px] font-bold tracking-widest uppercase text-theme-subtext">
-                    Repeat Days
-                  </label>
-                  {/* Quick Presets */}
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => setDaysPreset('weekdays')}
-                      className="text-[10px] font-bold px-2.5 py-1 rounded-xl bg-theme-card border border-theme-card-border text-theme-subtext hover:text-theme-text press-spring"
-                    >
-                      Weekdays
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setDaysPreset('all')}
-                      className="text-[10px] font-bold px-2.5 py-1 rounded-xl bg-theme-card border border-theme-card-border text-theme-subtext hover:text-theme-text press-spring"
-                    >
-                      Everyday
-                    </button>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-7 gap-2">
-                  {DAYS.map((d) => {
-                    const isSelected = daysOfWeek.includes(d.val);
-                    return (
-                      <button
-                        key={d.val}
-                        type="button"
-                        title={d.name}
-                        onClick={() => toggleDay(d.val)}
-                        className={`h-11 text-xs font-black rounded-2xl press-spring transition-all duration-200 flex flex-col items-center justify-center ${
-                          isSelected
-                            ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/35 ring-1 ring-blue-400/40'
-                            : 'bg-theme-card text-theme-subtext border border-theme-card-border hover:text-theme-text hover:bg-theme-card/80'
-                        }`}
-                      >
-                        <span>{d.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Alarm Label */}
-              <div>
-                <label className="text-[10px] font-bold tracking-widest uppercase text-theme-subtext block mb-2">
-                  Alarm Label
-                </label>
-                <input
-                  type="text"
-                  value={label}
-                  onChange={(e) => setLabel(e.target.value)}
-                  maxLength={30}
-                  placeholder="e.g. Morning Rise"
-                  className="w-full px-4 py-3.5 text-sm font-semibold rounded-2xl bg-theme-card border border-theme-card-border text-theme-text placeholder:text-theme-muted focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all shadow-sm"
-                />
-              </div>
-
-              {/* Auto-Assigned Wake-Up Challenge */}
-              <div>
-                <div className="flex items-center justify-between mb-2">
-                  <label className="text-[10px] font-bold tracking-widest uppercase text-theme-subtext">
-                    Wake-Up Challenge
-                  </label>
-                  <span className="text-[10px] font-extrabold text-blue-500 uppercase tracking-wider">
-                    Auto-Assigned by App
-                  </span>
-                </div>
-                {(() => {
-                  const currentMeta = TASK_META[assignedTask] || TASK_META['PUSHUP_MATH'];
-                  return (
-                    <div className="p-4 rounded-2xl bg-theme-card border border-theme-card-border shadow-sm flex items-center justify-between">
-                      <div className="flex items-center gap-3.5 min-w-0 pr-2">
-                        <div
-                          className={`p-2.5 rounded-xl ${currentMeta.bg} ${currentMeta.text} border ${currentMeta.border} shrink-0`}
-                        >
-                          {currentMeta.icon}
-                        </div>
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span className="text-sm font-black text-theme-text truncate">
-                              {currentMeta.label}
-                            </span>
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 shrink-0">
-                              Active Task
-                            </span>
-                          </div>
-                          <p className="text-[11px] text-theme-subtext mt-0.5 font-medium leading-snug">
-                            {currentMeta.desc}
-                          </p>
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          Haptics.selection();
-                          setAssignedTask((prev) => pickRandomAutoTask(prev, false));
-                        }}
-                        className="p-2.5 rounded-xl glass-pill text-theme-subtext hover:text-blue-500 press-spring transition-colors shrink-0"
-                        title="Auto-assign another task among 5 tasks"
-                      >
-                        <Shuffle size={16} />
-                      </button>
-                    </div>
-                  );
-                })()}
-              </div>
-
-              {/* Volume Ramp & Pre-alarm */}
-              <div className="grid grid-cols-2 gap-3 pt-2 border-t border-theme-border">
-                <div>
-                  <label className="text-[10px] font-bold tracking-widest uppercase text-theme-subtext block mb-1.5">
-                    Volume Ramp
-                  </label>
-                  <select
-                    value={rampDuration}
-                    onChange={(e) => {
-                      Haptics.tick();
-                      setRampDuration(Number(e.target.value));
-                    }}
-                    className="w-full px-3.5 py-2.5 text-xs font-semibold rounded-2xl bg-theme-card border border-theme-card-border text-theme-text focus:outline-none focus:border-blue-500 transition-colors"
-                  >
-                    <option value={15} className="bg-theme-card text-theme-text">15 seconds</option>
-                    <option value={30} className="bg-theme-card text-theme-text">30 seconds</option>
-                    <option value={60} className="bg-theme-card text-theme-text">60 seconds</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="text-[10px] font-bold tracking-widest uppercase text-theme-subtext block mb-1.5">
-                    Pre-Alarm
-                  </label>
-                  <select
-                    value={preAlarmMinutes}
-                    onChange={(e) => {
-                      Haptics.tick();
-                      setPreAlarmMinutes(Number(e.target.value));
-                    }}
-                    className="w-full px-3.5 py-2.5 text-xs font-semibold rounded-2xl bg-theme-card border border-theme-card-border text-theme-text focus:outline-none focus:border-blue-500 transition-colors"
-                  >
-                    <option value={0} className="bg-theme-card text-theme-text">Off</option>
-                    <option value={5} className="bg-theme-card text-theme-text">5 mins before</option>
-                    <option value={10} className="bg-theme-card text-theme-text">10 mins before</option>
-                    <option value={15} className="bg-theme-card text-theme-text">15 mins before</option>
-                  </select>
-                </div>
-              </div>
-
-              {/* Page 1 Actions */}
-              <div className="flex items-center gap-3 pt-3 pb-2">
-                {alarm && onDelete && (
+            {/* AM / PM Segmented Pill */}
+            <div className="rounded-full bg-m3-surface-high p-gutter-xs flex flex-col gap-gutter-xs shrink-0">
+              {(['AM', 'PM'] as const).map((p) => {
+                const isSelected = period === p;
+                return (
                   <button
+                    key={p}
                     type="button"
                     onClick={() => {
-                      Haptics.heavy();
-                      onDelete(alarm.id);
+                      Haptics.selection();
+                      setPeriod(p);
                     }}
-                    className="w-13 h-13 p-3.5 flex items-center justify-center rounded-2xl bg-theme-card border border-theme-card-border text-theme-subtext hover:text-red-500 shrink-0 press-spring transition-colors"
-                    title="Delete alarm"
+                    className={`rounded-full px-gutter-lg py-gutter-sm font-label text-label-md transition-colors duration-state-change ease-state-change ${
+                      isSelected
+                        ? 'bg-m3-primary-btn text-m3-on-primary-btn'
+                        : 'text-m3-subtext hover:text-m3-text'
+                    }`}
                   >
-                    <Trash2 size={18} />
+                    <span>{p}</span>
                   </button>
-                )}
+                );
+              })}
+            </div>
+          </section>
+
+          {/* Repeat Days */}
+          <section aria-label="Repeat days" className="flex flex-col gap-gutter-md">
+            <div className="flex items-center justify-between gap-gutter-sm">
+              <span className="font-label text-label-md text-m3-subtext">Repeat days</span>
+              <div className="flex items-center gap-gutter-xs">
                 <button
                   type="button"
-                  onClick={handleSaveFinal}
-                  className="flex-1 py-4 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-sm font-black tracking-wide flex items-center justify-center gap-2 press-pop shadow-lg shadow-blue-500/30"
+                  onClick={() => setDaysPreset('weekdays')}
+                  className="rounded-full bg-m3-card text-m3-text px-gutter-md py-gutter-xs font-label text-label-md transition-colors duration-state-change ease-state-change hover:bg-m3-surface"
                 >
-                  <span>{alarm ? 'Save Changes' : 'Confirm & Set Alarm'}</span>
+                  <span>Weekdays</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDaysPreset('all')}
+                  className="rounded-full bg-m3-card text-m3-text px-gutter-md py-gutter-xs font-label text-label-md transition-colors duration-state-change ease-state-change hover:bg-m3-surface"
+                >
+                  <span>Everyday</span>
                 </button>
               </div>
             </div>
-          </div>
+
+            <div className="grid grid-cols-7 gap-gutter-xs">
+              {DAYS.map((d) => {
+                const active = daysOfWeek.includes(d.val);
+                return (
+                  <button
+                    key={d.val}
+                    type="button"
+                    aria-label={d.name}
+                    aria-pressed={active}
+                    onClick={() => toggleDay(d.val)}
+                    className={`h-11 rounded-full font-label text-label-md transition-colors duration-state-change ease-state-change active:scale-95 ${
+                      active
+                        ? 'bg-m3-primary-btn text-m3-on-primary-btn'
+                        : 'bg-m3-card text-m3-subtext hover:text-m3-text'
+                    }`}
+                  >
+                    <span>{d.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* Alarm Label */}
+          <section aria-label="Alarm label" className="flex flex-col gap-gutter-sm">
+            <label htmlFor="alarm-label" className="font-label text-label-md text-m3-subtext">
+              Alarm label
+            </label>
+            <input
+              id="alarm-label"
+              type="text"
+              value={label}
+              onChange={(e) => setLabel(e.target.value)}
+              placeholder="e.g. Morning Rise"
+              className="w-full rounded-lg bg-m3-card border-0 px-gutter-xl py-gutter-lg font-body text-body-md text-m3-text placeholder:text-m3-subtext focus:outline-none focus:ring-2 focus:ring-m3-primary-btn"
+            />
+          </section>
+
+          {/* Wake-up Challenge */}
+          <section aria-label="Wake-up challenge" className="flex flex-col gap-gutter-sm">
+            <div className="flex items-center justify-between gap-gutter-sm">
+              <span className="font-label text-label-md text-m3-subtext">Wake-up challenge</span>
+              <span className="font-label text-label-md text-m3-primary-text">Auto-assigned</span>
+            </div>
+
+            <div className="rounded-lg bg-m3-card p-gutter-xl flex items-center justify-between gap-gutter-md">
+              <div className="flex items-center gap-gutter-md min-w-0">
+                <div className="w-11 h-11 rounded-lg bg-m3-surface-high text-m3-secondary flex items-center justify-center shrink-0">
+                  {taskInfo.icon}
+                </div>
+                <div className="flex flex-col gap-gutter-xs min-w-0">
+                  <div className="flex items-center gap-gutter-sm flex-wrap">
+                    <span className="font-title text-title-md text-m3-text">
+                      {taskInfo.label}
+                    </span>
+                    <span className="rounded-full bg-m3-surface-high px-gutter-sm py-gutter-xs font-label text-label-md text-m3-primary-text">
+                      Active
+                    </span>
+                  </div>
+                  <p className="font-body text-body-md text-m3-subtext text-pretty">
+                    {taskInfo.desc}
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                aria-label="Shuffle challenge"
+                onClick={() => {
+                  Haptics.selection();
+                  setAssignedTask(pickRandomAutoTask(assignedTask, false));
+                }}
+                className="inline-flex items-center justify-center w-10 h-10 shrink-0 rounded-full bg-m3-surface-high text-m3-text transition-colors duration-state-change ease-state-change hover:bg-m3-surface-highest active:scale-95"
+              >
+                <Shuffle className="w-[18px] h-[18px]" aria-hidden="true" />
+              </button>
+            </div>
+          </section>
+
+          {/* Volume Ramp & Pre-Alarm */}
+          <section aria-label="Audio options" className="grid grid-cols-2 gap-gutter-md">
+            <div className="flex flex-col gap-gutter-xs">
+              <label htmlFor="volume-ramp" className="font-label text-label-md text-m3-subtext">
+                Volume ramp
+              </label>
+              <select
+                id="volume-ramp"
+                value={rampDuration}
+                onChange={(e) => {
+                  Haptics.selection();
+                  setRampDuration(Number(e.target.value));
+                }}
+                className="w-full rounded-lg bg-m3-card border-0 px-gutter-lg py-gutter-md font-body text-body-md text-m3-text focus:outline-none focus:ring-2 focus:ring-m3-primary-btn"
+              >
+                <option value={30}>30 seconds</option>
+                <option value={15}>15 seconds</option>
+                <option value={0}>Instant</option>
+              </select>
+            </div>
+
+            <div className="flex flex-col gap-gutter-xs">
+              <label htmlFor="pre-alarm" className="font-label text-label-md text-m3-subtext">
+                Pre-alarm
+              </label>
+              <select
+                id="pre-alarm"
+                value={preAlarmMinutes}
+                onChange={(e) => {
+                  Haptics.selection();
+                  setPreAlarmMinutes(Number(e.target.value));
+                }}
+                className="w-full rounded-lg bg-m3-card border-0 px-gutter-lg py-gutter-md font-body text-body-md text-m3-text focus:outline-none focus:ring-2 focus:ring-m3-primary-btn"
+              >
+                <option value={0}>Off</option>
+                <option value={5}>5 min before</option>
+                <option value={10}>10 min before</option>
+                <option value={15}>15 min before</option>
+              </select>
+            </div>
+          </section>
+        </main>
+
+        {/* Primary Submit */}
+        <footer className="pt-gutter-sm">
+          <button
+            type="button"
+            onClick={handleSaveFinal}
+            className="w-full inline-flex items-center justify-center rounded-full bg-m3-primary-btn text-m3-on-primary-btn px-gutter-xl py-gutter-lg font-label text-label-lg transition-colors duration-state-change ease-state-change hover:bg-m3-primary-btn-hover active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-m3-primary-btn"
+          >
+            <span>{alarm ? 'Save changes' : 'Confirm & set alarm'}</span>
+          </button>
+        </footer>
       </div>
     </div>
   );
