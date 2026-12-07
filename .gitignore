@@ -53,3 +53,5 @@ Thumbs.db
 
 .vscode/
 .ideavo/project
+
+client/android/bundletool-all-1.18.3.jar
