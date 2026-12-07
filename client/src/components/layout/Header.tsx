@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { SlidersHorizontal, Plus } from 'lucide-react';
+import { SlidersHorizontal, Sun, Moon } from 'lucide-react';
 import { Alarm } from '../../types/alarm';
 import { getTimeUntilAlarm } from '../../utils/timeFormat';
+import { Haptics } from '../../services/HapticFeedback';
 import { TabType } from './BottomNav';
 
 interface HeaderProps {
@@ -47,8 +48,9 @@ export const Header: React.FC<HeaderProps> = ({
   hasAlarms,
   subtitle,
   activeTab,
+  theme = 'dark',
+  onToggleTheme,
   onOpenSettings,
-  onNewAlarm,
 }) => {
   const [now, setNow] = useState(new Date());
 
@@ -99,6 +101,24 @@ export const Header: React.FC<HeaderProps> = ({
         </span>
 
         <div className="flex items-center gap-gutter-sm">
+          {onToggleTheme && (
+            <button
+              type="button"
+              onClick={() => {
+                Haptics.selection();
+                onToggleTheme();
+              }}
+              aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-m3-header-btn text-m3-text transition-colors duration-state-change ease-state-change hover:bg-m3-surface-high active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-m3-primary-btn"
+            >
+              {theme === 'dark' ? (
+                <Sun className="w-[18px] h-[18px]" strokeWidth={2} aria-hidden="true" />
+              ) : (
+                <Moon className="w-[18px] h-[18px]" strokeWidth={2} aria-hidden="true" />
+              )}
+            </button>
+          )}
+
           <button
             type="button"
             onClick={onOpenSettings}
@@ -107,17 +127,6 @@ export const Header: React.FC<HeaderProps> = ({
           >
             <SlidersHorizontal className="w-[18px] h-[18px]" strokeWidth={2} aria-hidden="true" />
           </button>
-
-          {onNewAlarm && (
-            <button
-              type="button"
-              onClick={onNewAlarm}
-              aria-label="Add new alarm"
-              className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-m3-primary-btn text-m3-on-primary-btn transition-colors duration-state-change ease-state-change hover:bg-m3-primary-btn-hover active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-m3-primary-btn"
-            >
-              <Plus className="w-5 h-5" strokeWidth={2.25} aria-hidden="true" />
-            </button>
-          )}
         </div>
       </header>
 
