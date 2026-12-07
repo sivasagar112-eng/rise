@@ -23,9 +23,13 @@ client/android/.cxx/
 client/android/app/google-services.json
 **/google-services.json
 
-# APK binaries
+# APK / Keystore / Signing files
 *.apk
 Rise-debug.apk
+*.jks
+*.keystore
+keystore.properties
+**/keystore.properties
 
 # On-device model binaries (downloaded via npm run download-models or prebuild)
 client/public/models/
