@@ -136,8 +136,7 @@ public class AlarmTriggerHandler {
 
             AudioAttributes attributes = new AudioAttributes.Builder()
                 .setUsage(AudioAttributes.USAGE_ALARM)
-                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                .setFlags(AudioAttributes.FLAG_AUDIBILITY_ENFORCED)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                 .build();
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -191,10 +190,12 @@ public class AlarmTriggerHandler {
 
             int maxVol = am.getStreamMaxVolume(AudioManager.STREAM_ALARM);
             int curVol = am.getStreamVolume(AudioManager.STREAM_ALARM);
-            if (curVol < maxVol || showUi) {
+            if (curVol != maxVol || showUi) {
                 int flags = showUi ? AudioManager.FLAG_SHOW_UI : 0;
                 am.setStreamVolume(AudioManager.STREAM_ALARM, maxVol, flags);
-                Log.d(TAG, "Enforced max alarm volume (" + curVol + " -> " + maxVol + ")");
+                if (curVol != maxVol) {
+                    Log.d(TAG, "Enforced max alarm volume (" + curVol + " -> " + maxVol + ")");
+                }
             }
         } catch (Exception e) {
             Log.w(TAG, "Could not enforce max alarm stream volume", e);
@@ -221,6 +222,53 @@ public class AlarmTriggerHandler {
         return false;
     }
 
+    public static AudioAttributes createAlarmAudioAttributes() {
+        return new AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_ALARM)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build();
+    }
+
+    public static MediaPlayer createAlarmMediaPlayer(Context context) {
+        AudioAttributes audioAttributes = createAlarmAudioAttributes();
+        int resId = context.getResources().getIdentifier("rise_alarm", "raw", context.getPackageName());
+        if (resId != 0) {
+            try {
+                android.content.res.AssetFileDescriptor afd = context.getResources().openRawResourceFd(resId);
+                if (afd != null) {
+                    MediaPlayer mp = new MediaPlayer();
+                    mp.setAudioAttributes(audioAttributes);
+                    mp.setDataSource(afd.getFileDescriptor(), afd.getStartOffset(), afd.getLength());
+                    afd.close();
+                    mp.prepare();
+                    return mp;
+                }
+            } catch (Exception e) {
+                Log.w(TAG, "openRawResourceFd MediaPlayer init failed, falling back to system alarm URI", e);
+            }
+        }
+
+        try {
+            Uri soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
+            if (soundUri == null) {
+                soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE);
+            }
+            if (soundUri == null) {
+                soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
+            }
+            if (soundUri != null) {
+                MediaPlayer mp = new MediaPlayer();
+                mp.setAudioAttributes(audioAttributes);
+                mp.setDataSource(context, soundUri);
+                mp.prepare();
+                return mp;
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "Fallback system alarm URI MediaPlayer init failed", e);
+        }
+        return null;
+    }
+
     /**
      * Start direct native MediaPlayer playback immediately in AlarmTriggerHandler.
      * This guarantees sound starts playing within milliseconds even if foreground
@@ -236,30 +284,10 @@ public class AlarmTriggerHandler {
             // Force alarm stream to maximum volume immediately
             enforceMaxAlarmVolume(context, false);
 
-            AudioAttributes audioAttributes = new AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_ALARM)
-                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                .setFlags(AudioAttributes.FLAG_AUDIBILITY_ENFORCED)
-                .build();
-
-            int resId = context.getResources().getIdentifier("rise_alarm", "raw", context.getPackageName());
-            if (resId != 0) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                    directPlayer = MediaPlayer.create(context, resId, audioAttributes, 0);
-                } else {
-                    directPlayer = MediaPlayer.create(context, resId);
-                }
-            }
-
+            directPlayer = createAlarmMediaPlayer(context);
             if (directPlayer == null) {
-                Uri soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
-                if (soundUri == null) {
-                    soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE);
-                }
-                directPlayer = new MediaPlayer();
-                directPlayer.setAudioAttributes(audioAttributes);
-                directPlayer.setDataSource(context, soundUri);
-                directPlayer.prepare();
+                Log.e(TAG, "Unable to create direct MediaPlayer for alarm playback");
+                return;
             }
 
             directPlayer.setLooping(true);
@@ -382,11 +410,7 @@ public class AlarmTriggerHandler {
 
     public static void launchAlarmActivity(Context context, Intent activityIntent, Bundle activityOptionsBundle) {
         try {
-            if (activityOptionsBundle != null) {
-                context.startActivity(activityIntent, activityOptionsBundle);
-            } else {
-                context.startActivity(activityIntent);
-            }
+            context.startActivity(activityIntent);
             Log.d(TAG, "launchAlarmActivity: startActivity executed for MainActivity");
             return;
         } catch (Exception e) {
@@ -535,31 +559,9 @@ public class AlarmTriggerHandler {
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
             );
 
-        // 6. Attempt direct Activity launch immediately using AlarmReceiver's wake/BAL window
-        launchAlarmActivity(context, activityIntent, activityOptionsBundle);
-
-        // 7. Start AlarmService as foreground service (single owner of NOTIFICATION_ID + fullScreenIntent)
-        boolean serviceStarted = false;
-        try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                context.startForegroundService(serviceIntent);
-            } else {
-                context.startService(serviceIntent);
-            }
-            serviceStarted = true;
-            Log.d(TAG, "AlarmService start requested by AlarmTriggerHandler");
-        } catch (Exception e) {
-            Log.w(TAG, "startForegroundService failed, falling back to startService: " + e.getMessage());
-            try {
-                context.startService(serviceIntent);
-                serviceStarted = true;
-            } catch (Exception ex) {
-                Log.e(TAG, "Fatal AlarmService start exception: " + ex.getMessage());
-            }
-        }
-
-        // 8. Fallback: only post full-screen notification directly here if AlarmService failed to start
-        if (!serviceStarted && nm != null) {
+        // 6. ALWAYS post high-priority full-screen notification immediately inside AlarmReceiver
+        //    so SystemUI wakes the device and launches MainActivity even if FGS is delayed or BAL is gated.
+        if (nm != null) {
             String taskText = "PUSHUP_MATH".equals(dismissalType)
                 ? pushupTarget + " Pushups"
                 : "CLICK_SHAKE".equals(dismissalType)
@@ -586,8 +588,28 @@ public class AlarmTriggerHandler {
                 .build();
 
             nm.notify(NOTIFICATION_ID, notification);
-            Log.d(TAG, "Fallback full-screen alarm notification posted by AlarmTriggerHandler");
+            Log.d(TAG, "Full-screen alarm notification posted by AlarmTriggerHandler");
         }
+
+        // 7. Start AlarmService as foreground service (continuous playback + volume/foreground guard)
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                context.startForegroundService(serviceIntent);
+            } else {
+                context.startService(serviceIntent);
+            }
+            Log.d(TAG, "AlarmService start requested by AlarmTriggerHandler");
+        } catch (Exception e) {
+            Log.w(TAG, "startForegroundService failed, falling back to startService: " + e.getMessage());
+            try {
+                context.startService(serviceIntent);
+            } catch (Exception ex) {
+                Log.e(TAG, "Fatal AlarmService start exception: " + ex.getMessage());
+            }
+        }
+
+        // 8. Attempt direct Activity launch immediately using AlarmReceiver's wake/BAL window
+        launchAlarmActivity(context, activityIntent, activityOptionsBundle);
     }
 
     private static String formatTime12h(String time24) {

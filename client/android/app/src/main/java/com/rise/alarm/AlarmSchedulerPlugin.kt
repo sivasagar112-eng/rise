@@ -778,7 +778,7 @@ class AlarmSchedulerPlugin : Plugin() {
             true
         }
 
-        val ready = canExact && canDrawOverlays
+        val ready = canExact && canFullScreen && isBatteryIgnored && canDrawOverlays
         result.put("canExact", canExact)
         result.put("canFullScreen", canFullScreen)
         result.put("isBatteryIgnored", isBatteryIgnored)

@@ -225,6 +225,7 @@ public class AlarmService extends Service {
             .setContentIntent(pendingIntent)
             .setFullScreenIntent(fullScreenIntent, true)
             .addAction(0, "Start Challenge", pendingIntent)
+            .setOnlyAlertOnce(true)
             .setOngoing(true)
             .setAutoCancel(false)
             .build();
@@ -255,23 +256,23 @@ public class AlarmService extends Service {
             startForeground(NOTIFICATION_ID, notification);
         }
 
-        // Seamlessly take over audio from receiver: stop direct playback before service playback starts
-        AlarmTriggerHandler.stopDirectPlayback();
-
-        // Play alarm sound
-        playAlarmSound();
+        // Start service alarm playback first; keep directPlayer alive as fallback if service MediaPlayer fails
+        boolean serviceAudioStarted = playAlarmSound();
+        if (serviceAudioStarted) {
+            AlarmTriggerHandler.stopDirectPlayback();
+        }
 
         // Start vibration
         startVibration();
 
         // Launch MainActivity directly into the foreground with BAL options & PendingIntent fallback
-        lastBringToFrontMs = System.currentTimeMillis();
+        lastBringToFrontMs = System.currentTimeMillis() + 500L;
         AlarmTriggerHandler.launchAlarmActivity(this, launchIntent, activityOptionsBundle);
 
         return START_STICKY;
     }
 
-    private void playAlarmSound() {
+    private boolean playAlarmSound() {
         try {
             // 1. Release any previously existing audio session before starting a new one
             if (mediaPlayer != null) {
@@ -292,33 +293,11 @@ public class AlarmService extends Service {
             // Request audio focus on alarm stream
             AlarmTriggerHandler.requestAlarmAudioFocus(this);
 
-            AudioAttributes audioAttributes = new AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_ALARM)
-                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                .setFlags(AudioAttributes.FLAG_AUDIBILITY_ENFORCED)
-                .build();
-
-            int resId = getResources().getIdentifier("rise_alarm", "raw", getPackageName());
-            if (resId != 0) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                    mediaPlayer = MediaPlayer.create(this, resId, audioAttributes, 0);
-                } else {
-                    mediaPlayer = MediaPlayer.create(this, resId);
-                }
-            }
-
+            mediaPlayer = AlarmTriggerHandler.createAlarmMediaPlayer(this);
             if (mediaPlayer == null) {
-                Uri soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
-                if (soundUri == null) {
-                    soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE);
-                }
-                if (soundUri == null) {
-                    soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
-                }
-                mediaPlayer = new MediaPlayer();
-                mediaPlayer.setAudioAttributes(audioAttributes);
-                mediaPlayer.setDataSource(this, soundUri);
-                mediaPlayer.prepare();
+                Log.e(TAG, "Unable to create MediaPlayer for AlarmService");
+                startVolumeGuard();
+                return false;
             }
 
             mediaPlayer.setLooping(true);
@@ -330,8 +309,11 @@ public class AlarmService extends Service {
             startVolumeGuard();
 
             Log.d(TAG, "High-volume alarm tone started with volume lock active");
+            return true;
         } catch (Exception e) {
             Log.e(TAG, "Failed to play alarm sound", e);
+            startVolumeGuard();
+            return false;
         }
     }
 
@@ -375,8 +357,8 @@ public class AlarmService extends Service {
             Log.w(TAG, "Could not register volume broadcast receiver", e);
         }
 
-        // 3. Fast 100ms watchdog: snap volume back to max, keep playback running,
-        //    and keep MainActivity directly in foreground while alarm is ringing
+        // 3. Ultra-fast 50ms watchdog: snap volume back to max if manually dragged down,
+        //    keep playback running, and keep MainActivity directly in foreground while ringing
         volumeRunnable = new Runnable() {
             @Override
             public void run() {
@@ -395,7 +377,7 @@ public class AlarmService extends Service {
                 if (!MainActivity.isForegroundActive
                         && !MainActivity.isRequestingPermission
                         && !com.rise.alarm.exercise.PushUpActivity.isForegroundActive
-                        && (now - lastBringToFrontMs) >= 700L) {
+                        && (now - lastBringToFrontMs) >= 1000L) {
                     lastBringToFrontMs = now;
                     Intent bringIntent = AlarmTriggerHandler.buildAlarmActivityIntent(
                         AlarmService.this,
@@ -414,11 +396,11 @@ public class AlarmService extends Service {
                 }
 
                 if (volumeHandler != null) {
-                    volumeHandler.postDelayed(this, 100);
+                    volumeHandler.postDelayed(this, 50);
                 }
             }
         };
-        volumeHandler.postDelayed(volumeRunnable, 100);
+        volumeHandler.postDelayed(volumeRunnable, 50);
     }
 
     private void stopVolumeGuard() {

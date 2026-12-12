@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioManager
 import android.os.Build
 import android.os.Bundle
 import android.os.VibrationEffect
@@ -359,6 +360,7 @@ class PushUpActivity : AppCompatActivity(), SensorEventListener {
     override fun onResume() {
         super.onResume()
         isForegroundActive = true
+        volumeControlStream = AudioManager.STREAM_ALARM
         accelerometer?.let {
             sensorManager?.registerListener(this, it, SensorManager.SENSOR_DELAY_UI)
         }

@@ -187,8 +187,8 @@ class AlarmKeepAliveService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val action = intent?.action
 
-        if (ACTION_STOP == action) {
-            Log.d(TAG, "onStartCommand: ACTION_STOP received")
+        if (ACTION_STOP == action && !hasActiveAlarms(this)) {
+            Log.d(TAG, "onStartCommand: ACTION_STOP received with no active alarms")
             isServiceRunning = false
             stopForeground(true)
             stopSelf()
