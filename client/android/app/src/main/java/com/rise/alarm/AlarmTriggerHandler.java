@@ -102,9 +102,9 @@ public class AlarmTriggerHandler {
                     sl.setReferenceCounted(false);
                     screenWakeLock = sl;
                 }
-                // Keep screen turned ON for 60 seconds (or until user solves/dismisses)
-                screenWakeLock.acquire(60 * 1000L);
-                Log.d(TAG, "Screen bright wake lock acquired and held for 60s");
+                // Keep screen turned ON until alarm is dismissed (safety timeout 10 minutes)
+                screenWakeLock.acquire(10 * 60 * 1000L);
+                Log.d(TAG, "Screen bright wake lock acquired");
             }
         } catch (Exception e) {
             Log.w(TAG, "Failed to hold screen wake lock", e);
@@ -341,6 +341,77 @@ public class AlarmTriggerHandler {
         } catch (Exception ignored) {}
     }
 
+    public static Intent buildAlarmActivityIntent(
+            Context context,
+            String alarmId,
+            String alarmTime,
+            String alarmLabel,
+            String dismissalType,
+            int pushupTarget,
+            int rampDuration
+    ) {
+        Intent activityIntent = new Intent(context, MainActivity.class);
+        activityIntent.addFlags(
+            Intent.FLAG_ACTIVITY_NEW_TASK |
+            Intent.FLAG_ACTIVITY_CLEAR_TOP |
+            Intent.FLAG_ACTIVITY_SINGLE_TOP |
+            Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
+        );
+        activityIntent.putExtra("alarmId", alarmId);
+        activityIntent.putExtra("alarmTime", alarmTime);
+        activityIntent.putExtra("alarmLabel", alarmLabel);
+        activityIntent.putExtra("dismissalType", dismissalType);
+        activityIntent.putExtra("pushupTarget", pushupTarget);
+        activityIntent.putExtra("rampDuration", rampDuration);
+        activityIntent.putExtra("fromAlarmService", true);
+        return activityIntent;
+    }
+
+    public static Bundle createBackgroundActivityBundle() {
+        if (Build.VERSION.SDK_INT >= 34) {
+            try {
+                ActivityOptions aOptions = ActivityOptions.makeBasic();
+                aOptions.setPendingIntentBackgroundActivityStartMode(
+                    ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
+                );
+                return aOptions.toBundle();
+            } catch (Throwable ignored) {}
+        }
+        return null;
+    }
+
+    public static void launchAlarmActivity(Context context, Intent activityIntent, Bundle activityOptionsBundle) {
+        try {
+            if (activityOptionsBundle != null) {
+                context.startActivity(activityIntent, activityOptionsBundle);
+            } else {
+                context.startActivity(activityIntent);
+            }
+            Log.d(TAG, "launchAlarmActivity: startActivity executed for MainActivity");
+            return;
+        } catch (Exception e) {
+            Log.d(TAG, "launchAlarmActivity startActivity fallback to PendingIntent: " + e.getMessage());
+        }
+
+        try {
+            int reqCode = (int) (System.currentTimeMillis() & 0x7fffffff);
+            PendingIntent pi = activityOptionsBundle != null
+                ? PendingIntent.getActivity(
+                    context, reqCode, activityIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE,
+                    activityOptionsBundle
+                )
+                : PendingIntent.getActivity(
+                    context, reqCode, activityIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                );
+            pi.send();
+            Log.d(TAG, "launchAlarmActivity: PendingIntent.send executed for MainActivity");
+        } catch (Exception e2) {
+            Log.w(TAG, "launchAlarmActivity fallback failed: " + e2.getMessage());
+        }
+    }
+
     /**
      * Single entry point for all alarm triggers.
      */
@@ -407,19 +478,9 @@ public class AlarmTriggerHandler {
         startDirectPlayback(context);
 
         // Prepare Activity Intent
-        Intent activityIntent = new Intent(context, MainActivity.class);
-        activityIntent.addFlags(
-            Intent.FLAG_ACTIVITY_NEW_TASK |
-            Intent.FLAG_ACTIVITY_CLEAR_TOP |
-            Intent.FLAG_ACTIVITY_SINGLE_TOP
+        Intent activityIntent = buildAlarmActivityIntent(
+            context, alarmId, alarmTime, alarmLabel, dismissalType, pushupTarget, rampDuration
         );
-        activityIntent.putExtra("alarmId", alarmId);
-        activityIntent.putExtra("alarmTime", alarmTime);
-        activityIntent.putExtra("alarmLabel", alarmLabel);
-        activityIntent.putExtra("dismissalType", dismissalType);
-        activityIntent.putExtra("pushupTarget", pushupTarget);
-        activityIntent.putExtra("rampDuration", rampDuration);
-        activityIntent.putExtra("fromAlarmService", true);
 
         // Prepare AlarmService Intent
         Intent serviceIntent = new Intent(context, AlarmService.class);
@@ -430,7 +491,7 @@ public class AlarmTriggerHandler {
         serviceIntent.putExtra("pushupTarget", pushupTarget);
         serviceIntent.putExtra("rampDuration", rampDuration);
 
-        // 4. Create Notification Channel (silent channel so native MediaPlayer exclusively handles looped volume-ramped playback)
+        // 4. Create Notification Channel (silent channel so native MediaPlayer exclusively handles playback)
         NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && nm != null) {
@@ -455,95 +516,77 @@ public class AlarmTriggerHandler {
         }
 
         // 5. Build PendingIntents with Android 14+ background launch privileges
-        Bundle activityOptionsBundle = null;
-        if (Build.VERSION.SDK_INT >= 34) {
-            try {
-                ActivityOptions aOptions = ActivityOptions.makeBasic();
-                aOptions.setPendingIntentBackgroundActivityStartMode(
-                    ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
-                );
-                activityOptionsBundle = aOptions.toBundle();
-            } catch (Throwable ignored) {}
-        }
+        Bundle activityOptionsBundle = createBackgroundActivityBundle();
 
-        int reqCode = (int) System.currentTimeMillis();
+        int reqCode = (int) (System.currentTimeMillis() & 0x7fffffff);
         PendingIntent pendingIntent = PendingIntent.getActivity(
             context, reqCode, activityIntent,
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
 
-        PendingIntent fullScreenIntent;
-        if (activityOptionsBundle != null) {
-            fullScreenIntent = PendingIntent.getActivity(
+        PendingIntent fullScreenIntent = activityOptionsBundle != null
+            ? PendingIntent.getActivity(
                 context, reqCode + 1, activityIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE,
                 activityOptionsBundle
-            );
-        } else {
-            fullScreenIntent = PendingIntent.getActivity(
+            )
+            : PendingIntent.getActivity(
                 context, reqCode + 1, activityIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
             );
-        }
 
-        // 6. Build and post Notification with full-screen intent (sound managed exclusively by MediaPlayer)
-        String taskText = "PUSHUP_MATH".equals(dismissalType)
-            ? pushupTarget + " Pushups"
-            : "CLICK_SHAKE".equals(dismissalType)
-            ? "100 Taps + 5 Shakes"
-            : "BRIGHTNESS".equals(dismissalType)
-            ? "Turn on Room Lights"
-            : "OBJECT_MATCH".equals(dismissalType)
-            ? "Scan Target Object"
-            : "MATH".equals(dismissalType)
-            ? "Solve Math Puzzles"
-            : dismissalType != null ? dismissalType.replace("_", " ") : "Wake-Up Challenge";
+        // 6. Attempt direct Activity launch immediately using AlarmReceiver's wake/BAL window
+        launchAlarmActivity(context, activityIntent, activityOptionsBundle);
 
-        Notification notification = new NotificationCompat.Builder(context, NOTIFICATION_CHANNEL_ID)
-            .setContentTitle("⏰ Rise — " + formatTime12h(alarmTime))
-            .setContentText("Wake up! Complete: " + taskText)
-            .setSmallIcon(R.drawable.ic_alarm_notification)
-            .setPriority(NotificationCompat.PRIORITY_MAX)
-            .setCategory(NotificationCompat.CATEGORY_ALARM)
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setContentIntent(pendingIntent)
-            .setFullScreenIntent(fullScreenIntent, true)
-            .setOngoing(true)
-            .setAutoCancel(false)
-            .build();
-
-        if (nm != null) {
-            nm.notify(NOTIFICATION_ID, notification);
-            Log.d(TAG, "Direct full-screen alarm notification posted by AlarmTriggerHandler");
-        }
-
-        // 7. Start AlarmService for continuous loop audio playback and wake persistence
+        // 7. Start AlarmService as foreground service (single owner of NOTIFICATION_ID + fullScreenIntent)
+        boolean serviceStarted = false;
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 context.startForegroundService(serviceIntent);
             } else {
                 context.startService(serviceIntent);
             }
+            serviceStarted = true;
             Log.d(TAG, "AlarmService start requested by AlarmTriggerHandler");
         } catch (Exception e) {
             Log.w(TAG, "startForegroundService failed, falling back to startService: " + e.getMessage());
             try {
                 context.startService(serviceIntent);
+                serviceStarted = true;
             } catch (Exception ex) {
                 Log.e(TAG, "Fatal AlarmService start exception: " + ex.getMessage());
             }
         }
 
-        // 8. Direct startActivity attempt (wakes display if already unlocked)
-        try {
-            if (activityOptionsBundle != null) {
-                context.startActivity(activityIntent, activityOptionsBundle);
-            } else {
-                context.startActivity(activityIntent);
-            }
-            Log.d(TAG, "startActivity executed for MainActivity");
-        } catch (Exception e) {
-            Log.d(TAG, "Direct startActivity deferred to full-screen intent: " + e.getMessage());
+        // 8. Fallback: only post full-screen notification directly here if AlarmService failed to start
+        if (!serviceStarted && nm != null) {
+            String taskText = "PUSHUP_MATH".equals(dismissalType)
+                ? pushupTarget + " Pushups"
+                : "CLICK_SHAKE".equals(dismissalType)
+                ? "100 Taps + 5 Shakes"
+                : "BRIGHTNESS".equals(dismissalType)
+                ? "Turn on Room Lights"
+                : "OBJECT_MATCH".equals(dismissalType)
+                ? "Scan Target Object"
+                : "MATH".equals(dismissalType)
+                ? "Solve Math Puzzles"
+                : dismissalType != null ? dismissalType.replace("_", " ") : "Wake-Up Challenge";
+
+            Notification notification = new NotificationCompat.Builder(context, NOTIFICATION_CHANNEL_ID)
+                .setContentTitle("⏰ Rise — " + formatTime12h(alarmTime))
+                .setContentText("Wake up! Complete: " + taskText)
+                .setSmallIcon(R.drawable.ic_alarm_notification)
+                .setPriority(NotificationCompat.PRIORITY_MAX)
+                .setCategory(NotificationCompat.CATEGORY_ALARM)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                .setContentIntent(pendingIntent)
+                .setFullScreenIntent(fullScreenIntent, true)
+                .setOngoing(true)
+                .setAutoCancel(false)
+                .build();
+
+            nm.notify(NOTIFICATION_ID, notification);
+            Log.d(TAG, "Fallback full-screen alarm notification posted by AlarmTriggerHandler");
         }
     }
 

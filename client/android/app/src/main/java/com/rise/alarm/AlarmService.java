@@ -64,10 +64,12 @@ public class AlarmService extends Service {
     private MediaPlayer mediaPlayer;
     private Vibrator vibrator;
     private PowerManager.WakeLock wakeLock;
+    private PowerManager.WakeLock screenWakeLock;
     private Handler volumeHandler;
     private Runnable volumeRunnable;
     private ContentObserver volumeSettingsObserver;
     private BroadcastReceiver volumeChangedReceiver;
+    private long lastBringToFrontMs = 0L;
     private float currentVolume = 1.0f;
     private int rampDurationMs = 30000;
 
@@ -156,63 +158,49 @@ public class AlarmService extends Service {
             Log.e(TAG, "Failed to acquire wake lock in AlarmService", e);
         }
 
-        // Pulse screen on if device is dark
+        // Keep screen turned ON if device is dark/locked until dismissed
         try {
             PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
             if (pm != null && !pm.isInteractive()) {
-                @SuppressWarnings("deprecation")
-                PowerManager.WakeLock screenLock = pm.newWakeLock(
-                    PowerManager.SCREEN_BRIGHT_WAKE_LOCK | PowerManager.ACQUIRE_CAUSES_WAKEUP | PowerManager.ON_AFTER_RELEASE,
-                    "rise:alarm_service_screenlock"
-                );
-                screenLock.acquire(10000L);
-                screenLock.release();
-                Log.d(TAG, "AlarmService: Screen bright wake lock pulsed");
+                if (screenWakeLock == null) {
+                    @SuppressWarnings("deprecation")
+                    PowerManager.WakeLock sl = pm.newWakeLock(
+                        PowerManager.SCREEN_BRIGHT_WAKE_LOCK | PowerManager.ACQUIRE_CAUSES_WAKEUP | PowerManager.ON_AFTER_RELEASE,
+                        "rise:alarm_service_screenlock"
+                    );
+                    sl.setReferenceCounted(false);
+                    screenWakeLock = sl;
+                }
+                screenWakeLock.acquire(10 * 60 * 1000L);
+                Log.d(TAG, "AlarmService: Screen bright wake lock held");
             }
         } catch (Exception e) {
             Log.w(TAG, "Screen wake lock exception", e);
         }
 
-        // Build the full-screen intent to launch the app
-        Intent launchIntent = new Intent(this, MainActivity.class);
-        launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        launchIntent.putExtra("alarmId", alarmId);
-        launchIntent.putExtra("alarmTime", alarmTime);
-        launchIntent.putExtra("alarmLabel", alarmLabel);
-        launchIntent.putExtra("dismissalType", dismissalType);
-        launchIntent.putExtra("pushupTarget", pushupTarget);
-        launchIntent.putExtra("rampDuration", rampDuration);
-        launchIntent.putExtra("fromAlarmService", true);
+        // Build the full-screen intent to launch the app directly
+        Intent launchIntent = AlarmTriggerHandler.buildAlarmActivityIntent(
+            this, alarmId, alarmTime, alarmLabel, dismissalType, pushupTarget, rampDuration
+        );
 
-        Bundle activityOptionsBundle = null;
-        if (Build.VERSION.SDK_INT >= 34) {
-            try {
-                android.app.ActivityOptions aOptions = android.app.ActivityOptions.makeBasic();
-                aOptions.setPendingIntentBackgroundActivityStartMode(
-                    android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
-                );
-                activityOptionsBundle = aOptions.toBundle();
-            } catch (Throwable ignored) {}
-        }
+        Bundle activityOptionsBundle = AlarmTriggerHandler.createBackgroundActivityBundle();
+        int reqCode = (int) (System.currentTimeMillis() & 0x7fffffff);
 
         PendingIntent pendingIntent = PendingIntent.getActivity(
-            this, 0, launchIntent,
+            this, reqCode, launchIntent,
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
 
-        PendingIntent fullScreenIntent;
-        if (activityOptionsBundle != null) {
-            fullScreenIntent = PendingIntent.getActivity(
-                this, 1, launchIntent,
+        PendingIntent fullScreenIntent = activityOptionsBundle != null
+            ? PendingIntent.getActivity(
+                this, reqCode + 1, launchIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE,
                 activityOptionsBundle
-            );
-        } else {
-            fullScreenIntent = PendingIntent.getActivity(
-                this, 1, launchIntent,
+            )
+            : PendingIntent.getActivity(
+                this, reqCode + 1, launchIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
             );
-        }
 
         // Build foreground notification
         String taskText = "PUSHUP_MATH".equals(dismissalType)
@@ -276,12 +264,9 @@ public class AlarmService extends Service {
         // Start vibration
         startVibration();
 
-        // Launch the app activity safely
-        try {
-            startActivity(launchIntent);
-        } catch (Exception e) {
-            Log.d(TAG, "startActivity from AlarmService handled via full-screen intent: " + e.getMessage());
-        }
+        // Launch MainActivity directly into the foreground with BAL options & PendingIntent fallback
+        lastBringToFrontMs = System.currentTimeMillis();
+        AlarmTriggerHandler.launchAlarmActivity(this, launchIntent, activityOptionsBundle);
 
         return START_STICKY;
     }
@@ -390,7 +375,8 @@ public class AlarmService extends Service {
             Log.w(TAG, "Could not register volume broadcast receiver", e);
         }
 
-        // 3. Periodic watchdog to snap volume back to max and keep playback running
+        // 3. Fast 100ms watchdog: snap volume back to max, keep playback running,
+        //    and keep MainActivity directly in foreground while alarm is ringing
         volumeRunnable = new Runnable() {
             @Override
             public void run() {
@@ -404,12 +390,35 @@ public class AlarmService extends Service {
                         }
                     } catch (Exception ignored) {}
                 }
+
+                long now = System.currentTimeMillis();
+                if (!MainActivity.isForegroundActive
+                        && !MainActivity.isRequestingPermission
+                        && !com.rise.alarm.exercise.PushUpActivity.isForegroundActive
+                        && (now - lastBringToFrontMs) >= 700L) {
+                    lastBringToFrontMs = now;
+                    Intent bringIntent = AlarmTriggerHandler.buildAlarmActivityIntent(
+                        AlarmService.this,
+                        currentAlarmId,
+                        currentAlarmTime,
+                        currentAlarmLabel,
+                        currentDismissalType,
+                        currentPushupTarget,
+                        currentRampDuration
+                    );
+                    AlarmTriggerHandler.launchAlarmActivity(
+                        AlarmService.this,
+                        bringIntent,
+                        AlarmTriggerHandler.createBackgroundActivityBundle()
+                    );
+                }
+
                 if (volumeHandler != null) {
-                    volumeHandler.postDelayed(this, 300);
+                    volumeHandler.postDelayed(this, 100);
                 }
             }
         };
-        volumeHandler.postDelayed(volumeRunnable, 300);
+        volumeHandler.postDelayed(volumeRunnable, 100);
     }
 
     private void stopVolumeGuard() {
@@ -644,6 +653,9 @@ public class AlarmService extends Service {
 
         if (wakeLock != null && wakeLock.isHeld()) {
             wakeLock.release();
+        }
+        if (screenWakeLock != null && screenWakeLock.isHeld()) {
+            screenWakeLock.release();
         }
 
         AlarmTriggerHandler.abandonAlarmAudioFocus(getApplicationContext());

@@ -65,6 +65,10 @@ class PushUpActivity : AppCompatActivity(), SensorEventListener {
         const val EXTRA_TARGET_COUNT = "target_rep_count"
         const val EXTRA_COMPLETED_COUNT = "completed_count"
         private const val DEFAULT_TARGET = 10
+
+        @Volatile
+        @JvmField
+        var isForegroundActive: Boolean = false
     }
 
     // Views
@@ -354,12 +358,14 @@ class PushUpActivity : AppCompatActivity(), SensorEventListener {
 
     override fun onResume() {
         super.onResume()
+        isForegroundActive = true
         accelerometer?.let {
             sensorManager?.registerListener(this, it, SensorManager.SENSOR_DELAY_UI)
         }
     }
 
     override fun onPause() {
+        isForegroundActive = false
         super.onPause()
         sensorManager?.unregisterListener(this)
     }

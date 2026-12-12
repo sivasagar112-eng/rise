@@ -27,6 +27,9 @@ public class MainActivity extends BridgeActivity {
     private static final int CAMERA_PERMISSION_CODE = 101;
     private PermissionRequest pendingPermissionRequest = null;
 
+    public static volatile boolean isForegroundActive = false;
+    public static volatile boolean isRequestingPermission = false;
+
     private NetworkMonitor.NetworkStatusListener networkListener;
 
     @Override
@@ -46,8 +49,27 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onResume() {
         super.onResume();
+        isForegroundActive = true;
         configureScreenAndKeyguard();
         setupWebViewPermissionHandler();
+        if (AlarmService.isServiceRunning || AlarmTriggerHandler.isRinging()) {
+            AlarmTriggerHandler.enforceMaxAlarmVolume(this, false);
+        }
+    }
+
+    @Override
+    public void onPause() {
+        isForegroundActive = false;
+        super.onPause();
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus && (AlarmService.isServiceRunning || AlarmTriggerHandler.isRinging())) {
+            configureScreenAndKeyguard();
+            AlarmTriggerHandler.enforceMaxAlarmVolume(this, false);
+        }
     }
 
     private void setupWebViewPermissionHandler() {
@@ -65,6 +87,7 @@ public class MainActivity extends BridgeActivity {
                                 Log.d(TAG, "WebView onPermissionRequest: " + java.util.Arrays.toString(request.getResources()));
                                 if (ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
                                     pendingPermissionRequest = request;
+                                    isRequestingPermission = true;
                                     ActivityCompat.requestPermissions(MainActivity.this, new String[]{Manifest.permission.CAMERA}, CAMERA_PERMISSION_CODE);
                                     Log.d(TAG, "WebView camera permission pending user dialog");
                                     return;
@@ -116,18 +139,25 @@ public class MainActivity extends BridgeActivity {
         } else {
             getWindow().addFlags(
                 WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED |
-                WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD |
                 WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
             );
         }
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        getWindow().addFlags(
+            WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED |
+            WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON |
+            WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+        );
 
-        // Request keyguard dismiss so task UI is immediately interactive
+        // Only dismiss keyguard automatically when the lockscreen has no PIN/Pattern/Biometric lock.
+        // Calling requestDismissKeyguard on a secured lockscreen pops the OS unlock prompt ON TOP
+        // of MainActivity, which steals window focus and lets hardware Volume Down bypass our trap.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             KeyguardManager km = (KeyguardManager) getSystemService(Context.KEYGUARD_SERVICE);
-            if (km != null && km.isKeyguardLocked()) {
+            if (km != null && km.isKeyguardLocked() && !km.isKeyguardSecure()) {
                 km.requestDismissKeyguard(this, null);
             }
+        } else {
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD);
         }
     }
 
@@ -226,6 +256,8 @@ public class MainActivity extends BridgeActivity {
         setIntent(new Intent(this, MainActivity.class));
 
         Log.d(TAG, "Handling alarm intent: id=" + alarmId + ", task=" + dismissalType + ", target=" + pushupTarget);
+        configureScreenAndKeyguard();
+        AlarmTriggerHandler.enforceMaxAlarmVolume(this, false);
 
         final String finalAlarmId = alarmId;
         final String finalAlarmTime = alarmTime;
@@ -267,6 +299,7 @@ public class MainActivity extends BridgeActivity {
     public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode == CAMERA_PERMISSION_CODE) {
+            isRequestingPermission = false;
             if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
                 if (pendingPermissionRequest != null) {
                     try {
