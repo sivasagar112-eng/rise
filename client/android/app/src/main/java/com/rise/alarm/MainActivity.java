@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
+import android.view.KeyEvent;
 import android.view.WindowManager;
 import android.webkit.PermissionRequest;
 import android.webkit.WebSettings;
@@ -89,6 +90,14 @@ public class MainActivity extends BridgeActivity {
         setIntent(intent);
         configureScreenAndKeyguard();
         handleAlarmIntent(intent);
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (AlarmTriggerHandler.handleRingingVolumeKey(this, event)) {
+            return true;
+        }
+        return super.dispatchKeyEvent(event);
     }
 
     @Override

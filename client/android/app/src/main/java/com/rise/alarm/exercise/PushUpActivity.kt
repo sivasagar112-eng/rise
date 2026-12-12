@@ -10,6 +10,7 @@ import android.os.Bundle
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.util.Log
+import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.Button
@@ -26,6 +27,7 @@ import androidx.core.content.ContextCompat
 import com.google.mlkit.vision.pose.PoseDetection
 import com.google.mlkit.vision.pose.PoseDetector
 import com.google.mlkit.vision.pose.accurate.AccuratePoseDetectorOptions
+import com.rise.alarm.AlarmTriggerHandler
 import com.rise.alarm.R
 import android.hardware.Sensor
 import android.hardware.SensorEvent
@@ -50,6 +52,13 @@ import kotlin.math.sqrt
  * CameraX lifecycle binding, ML Kit initialization, and UI updates.
  */
 class PushUpActivity : AppCompatActivity(), SensorEventListener {
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (AlarmTriggerHandler.handleRingingVolumeKey(this, event)) {
+            return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
 
     companion object {
         private const val TAG = "PushUpActivity"

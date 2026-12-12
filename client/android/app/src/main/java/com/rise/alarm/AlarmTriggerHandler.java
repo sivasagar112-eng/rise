@@ -20,6 +20,7 @@ import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.os.VibratorManager;
 import android.util.Log;
+import android.view.KeyEvent;
 import androidx.core.app.NotificationCompat;
 
 /**
@@ -175,6 +176,52 @@ public class AlarmTriggerHandler {
     }
 
     /**
+     * Unmute and raise STREAM_ALARM to maximum volume so alarms always ring loudly
+     * and cannot be silenced by lowering system alarm volume while ringing.
+     */
+    public static void enforceMaxAlarmVolume(Context context, boolean showUi) {
+        if (context == null) return;
+        try {
+            AudioManager am = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
+            if (am == null) return;
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && am.isStreamMute(AudioManager.STREAM_ALARM)) {
+                am.adjustStreamVolume(AudioManager.STREAM_ALARM, AudioManager.ADJUST_UNMUTE, 0);
+            }
+
+            int maxVol = am.getStreamMaxVolume(AudioManager.STREAM_ALARM);
+            int curVol = am.getStreamVolume(AudioManager.STREAM_ALARM);
+            if (curVol < maxVol || showUi) {
+                int flags = showUi ? AudioManager.FLAG_SHOW_UI : 0;
+                am.setStreamVolume(AudioManager.STREAM_ALARM, maxVol, flags);
+                Log.d(TAG, "Enforced max alarm volume (" + curVol + " -> " + maxVol + ")");
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "Could not enforce max alarm stream volume", e);
+        }
+    }
+
+    /**
+     * Intercept hardware volume buttons while an alarm is actively ringing
+     * and snap the alarm stream right back to maximum volume.
+     */
+    public static boolean handleRingingVolumeKey(Context context, KeyEvent event) {
+        if (event == null) return false;
+        if (!AlarmService.isServiceRunning && !isRinging()) return false;
+
+        int keyCode = event.getKeyCode();
+        if (keyCode == KeyEvent.KEYCODE_VOLUME_DOWN
+                || keyCode == KeyEvent.KEYCODE_VOLUME_MUTE
+                || keyCode == KeyEvent.KEYCODE_VOLUME_UP) {
+            if (event.getAction() == KeyEvent.ACTION_DOWN) {
+                enforceMaxAlarmVolume(context, true);
+            }
+            return true;
+        }
+        return false;
+    }
+
+    /**
      * Start direct native MediaPlayer playback immediately in AlarmTriggerHandler.
      * This guarantees sound starts playing within milliseconds even if foreground
      * service startup is delayed or throttled by OEM power management.
@@ -186,20 +233,8 @@ public class AlarmTriggerHandler {
             // Request transient audio focus on alarm stream
             requestAlarmAudioFocus(context);
 
-            // Ensure alarm audio volume is audible
-            try {
-                AudioManager am = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
-                if (am != null) {
-                    int maxVol = am.getStreamMaxVolume(AudioManager.STREAM_ALARM);
-                    int curVol = am.getStreamVolume(AudioManager.STREAM_ALARM);
-                    if (curVol == 0) {
-                        am.setStreamVolume(AudioManager.STREAM_ALARM, Math.max(1, (int)(maxVol * 0.8f)), 0);
-                        Log.d(TAG, "Unmuted alarm stream volume to 80%");
-                    }
-                }
-            } catch (Exception e) {
-                Log.w(TAG, "Could not adjust alarm stream volume", e);
-            }
+            // Force alarm stream to maximum volume immediately
+            enforceMaxAlarmVolume(context, false);
 
             AudioAttributes audioAttributes = new AudioAttributes.Builder()
                 .setUsage(AudioAttributes.USAGE_ALARM)

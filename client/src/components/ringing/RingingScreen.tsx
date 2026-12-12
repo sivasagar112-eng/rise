@@ -1,6 +1,5 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState } from 'react';
 import { Alarm, DismissalType } from '../../types/alarm';
-import { synth } from '../../services/WebAudioSynth';
 import { PushupCameraView } from '../dismissal/PushupCameraView';
 import { MathChallengeView } from '../dismissal/MathChallengeView';
 import { BrightnessCameraView } from '../dismissal/BrightnessCameraView';
@@ -20,40 +19,18 @@ interface VolumeProgressBarProps {
   rampDurationSeconds?: number;
 }
 
-const VolumeProgressBar: React.FC<VolumeProgressBarProps> = ({ rampDurationSeconds = 30 }) => {
-  const [volumeProgress, setVolumeProgress] = useState<number>(0);
-  const startTimeRef = useRef<number>(Date.now());
-
-  useEffect(() => {
-    startTimeRef.current = Date.now();
-    const durationMs = Math.max(5, rampDurationSeconds || 30) * 1000;
-
-    const update = () => {
-      if (synth.isPlaying) {
-        setVolumeProgress(synth.getRampProgress());
-      } else {
-        const elapsed = Date.now() - startTimeRef.current;
-        const progress = Math.min(100, Math.round((elapsed / durationMs) * 100));
-        setVolumeProgress(progress);
-      }
-    };
-
-    update();
-    const timer = setInterval(update, 250);
-    return () => clearInterval(timer);
-  }, [rampDurationSeconds]);
-
+const VolumeProgressBar: React.FC<VolumeProgressBarProps> = () => {
   return (
     <div className="w-full rounded-full bg-m3-pill px-gutter-lg py-gutter-md flex items-center gap-gutter-md">
       <Volume2 className="w-4 h-4 text-m3-subtext shrink-0" aria-hidden="true" />
       <div className="flex-1 h-2 rounded-full bg-m3-surface-high overflow-hidden">
         <div
           className="h-full rounded-full bg-m3-primary-btn transition-all duration-300"
-          style={{ width: `${volumeProgress}%` }}
+          style={{ width: '100%' }}
         />
       </div>
       <span className="font-mono text-mono-md text-m3-text tabular-nums shrink-0">
-        {volumeProgress}%
+        100%
       </span>
     </div>
   );

@@ -6,8 +6,11 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
+import android.database.ContentObserver;
 import android.media.AudioAttributes;
 import android.media.AudioManager;
 import android.media.MediaPlayer;
@@ -23,9 +26,11 @@ import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.os.VibratorManager;
 import android.content.pm.ServiceInfo;
+import android.provider.Settings;
 import android.util.Log;
 
 import androidx.core.app.NotificationCompat;
+import androidx.core.content.ContextCompat;
 
 /**
  * Foreground service that plays the alarm sound using Android's native MediaPlayer.
@@ -39,6 +44,7 @@ public class AlarmService extends Service {
 
     public static volatile boolean isServiceRunning = false;
     private static volatile boolean isExplicitlyStopped = false;
+    private static volatile AlarmService activeInstance = null;
 
     public static final String PREF_ACTIVE_ALARM = "rise_active_alarm_state";
     public static final String KEY_ALARM_ID = "active_alarm_id";
@@ -60,7 +66,9 @@ public class AlarmService extends Service {
     private PowerManager.WakeLock wakeLock;
     private Handler volumeHandler;
     private Runnable volumeRunnable;
-    private float currentVolume = 0.05f;
+    private ContentObserver volumeSettingsObserver;
+    private BroadcastReceiver volumeChangedReceiver;
+    private float currentVolume = 1.0f;
     private int rampDurationMs = 30000;
 
     @Override
@@ -108,6 +116,7 @@ public class AlarmService extends Service {
 
         isExplicitlyStopped = false;
         isServiceRunning = true;
+        activeInstance = this;
 
         currentAlarmId = alarmId;
         currentAlarmTime = alarmTime;
@@ -292,19 +301,8 @@ public class AlarmService extends Service {
                 mediaPlayer = null;
             }
 
-            // Ensure alarm audio volume is audible
-            try {
-                AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
-                if (am != null) {
-                    int maxVol = am.getStreamMaxVolume(AudioManager.STREAM_ALARM);
-                    int curVol = am.getStreamVolume(AudioManager.STREAM_ALARM);
-                    if (curVol == 0) {
-                        am.setStreamVolume(AudioManager.STREAM_ALARM, Math.max(1, (int)(maxVol * 0.7f)), 0);
-                    }
-                }
-            } catch (Exception e) {
-                Log.w(TAG, "Could not adjust alarm stream volume", e);
-            }
+            // Force alarm stream to maximum volume immediately and keep locked
+            AlarmTriggerHandler.enforceMaxAlarmVolume(this, false);
 
             // Request audio focus on alarm stream
             AlarmTriggerHandler.requestAlarmAudioFocus(this);
@@ -343,29 +341,93 @@ public class AlarmService extends Service {
             mediaPlayer.setVolume(currentVolume, currentVolume);
             mediaPlayer.start();
 
-            // Gradually ramp up volume smoothly
-            volumeHandler = new Handler(Looper.getMainLooper());
-            final long startTime = System.currentTimeMillis();
-            volumeRunnable = new Runnable() {
+            // Start continuous volume lock guard so alarm stays at maximum volume
+            startVolumeGuard();
+
+            Log.d(TAG, "High-volume alarm tone started with volume lock active");
+        } catch (Exception e) {
+            Log.e(TAG, "Failed to play alarm sound", e);
+        }
+    }
+
+    private void startVolumeGuard() {
+        stopVolumeGuard();
+        volumeHandler = new Handler(Looper.getMainLooper());
+
+        // 1. Observe system settings volume changes (e.g. volume panel slider drag)
+        try {
+            volumeSettingsObserver = new ContentObserver(volumeHandler) {
                 @Override
-                public void run() {
-                    if (mediaPlayer == null || !mediaPlayer.isPlaying()) return;
-
-                    long elapsed = System.currentTimeMillis() - startTime;
-                    float progress = Math.min(1.0f, (float) elapsed / rampDurationMs);
-                    currentVolume = 0.7f + progress * 0.3f;
-                    mediaPlayer.setVolume(currentVolume, currentVolume);
-
-                    if (progress < 1.0f) {
-                        volumeHandler.postDelayed(this, 200);
+                public void onChange(boolean selfChange) {
+                    super.onChange(selfChange);
+                    if (isServiceRunning && !isExplicitlyStopped) {
+                        AlarmTriggerHandler.enforceMaxAlarmVolume(AlarmService.this, false);
                     }
                 }
             };
-            volumeHandler.postDelayed(volumeRunnable, 200);
-
-            Log.d(TAG, "Smooth alarm tone started with volume ramp over " + rampDurationMs + "ms");
+            getContentResolver().registerContentObserver(
+                Settings.System.CONTENT_URI,
+                true,
+                volumeSettingsObserver
+            );
         } catch (Exception e) {
-            Log.e(TAG, "Failed to play alarm sound", e);
+            Log.w(TAG, "Could not register volume Settings observer", e);
+        }
+
+        // 2. Listen for Android system VOLUME_CHANGED_ACTION broadcast
+        try {
+            volumeChangedReceiver = new BroadcastReceiver() {
+                @Override
+                public void onReceive(Context context, Intent intent) {
+                    if (isServiceRunning && !isExplicitlyStopped) {
+                        AlarmTriggerHandler.enforceMaxAlarmVolume(AlarmService.this, false);
+                    }
+                }
+            };
+            IntentFilter filter = new IntentFilter("android.media.VOLUME_CHANGED_ACTION");
+            ContextCompat.registerReceiver(this, volumeChangedReceiver, filter, ContextCompat.RECEIVER_EXPORTED);
+        } catch (Exception e) {
+            Log.w(TAG, "Could not register volume broadcast receiver", e);
+        }
+
+        // 3. Periodic watchdog to snap volume back to max and keep playback running
+        volumeRunnable = new Runnable() {
+            @Override
+            public void run() {
+                if (!isServiceRunning || isExplicitlyStopped) return;
+                AlarmTriggerHandler.enforceMaxAlarmVolume(AlarmService.this, false);
+                if (mediaPlayer != null) {
+                    try {
+                        mediaPlayer.setVolume(1.0f, 1.0f);
+                        if (!mediaPlayer.isPlaying()) {
+                            mediaPlayer.start();
+                        }
+                    } catch (Exception ignored) {}
+                }
+                if (volumeHandler != null) {
+                    volumeHandler.postDelayed(this, 300);
+                }
+            }
+        };
+        volumeHandler.postDelayed(volumeRunnable, 300);
+    }
+
+    private void stopVolumeGuard() {
+        if (volumeHandler != null && volumeRunnable != null) {
+            volumeHandler.removeCallbacks(volumeRunnable);
+            volumeRunnable = null;
+        }
+        if (volumeSettingsObserver != null) {
+            try {
+                getContentResolver().unregisterContentObserver(volumeSettingsObserver);
+            } catch (Exception ignored) {}
+            volumeSettingsObserver = null;
+        }
+        if (volumeChangedReceiver != null) {
+            try {
+                unregisterReceiver(volumeChangedReceiver);
+            } catch (Exception ignored) {}
+            volumeChangedReceiver = null;
         }
     }
 
@@ -422,6 +484,12 @@ public class AlarmService extends Service {
     public static void stopAlarmService(Context context) {
         isExplicitlyStopped = true;
         isServiceRunning = false;
+
+        AlarmService instance = activeInstance;
+        if (instance != null) {
+            instance.stopVolumeGuard();
+            activeInstance = null;
+        }
 
         AlarmTriggerHandler.stopDirectPlayback();
         AlarmTriggerHandler.abandonAlarmAudioFocus(context);
@@ -552,8 +620,9 @@ public class AlarmService extends Service {
             Log.w(TAG, "Error removing foreground notification", e);
         }
 
-        if (volumeHandler != null && volumeRunnable != null) {
-            volumeHandler.removeCallbacks(volumeRunnable);
+        stopVolumeGuard();
+        if (activeInstance == this) {
+            activeInstance = null;
         }
 
         if (mediaPlayer != null) {

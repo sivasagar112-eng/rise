@@ -43,7 +43,7 @@ class WebAudioSynth {
     try {
       this.customAudio = new Audio(audioUrl);
       this.customAudio.loop = true;
-      this.customAudio.volume = 0.1;
+      this.customAudio.volume = 1.0;
 
       const playAudio = () => {
         if (!this.customAudio || !this.isPlaying) return;
@@ -66,13 +66,13 @@ class WebAudioSynth {
 
       playAudio();
 
-      // Smooth volume ramp over rampDurationSeconds
+      // Keep web alarm volume pinned at maximum (1.0)
       this.startTime = performance.now();
       this.intervalId = window.setInterval(() => {
         if (!this.customAudio || !this.isPlaying) return;
-        const elapsed = (performance.now() - this.startTime) / 1000;
-        const progress = Math.min(1, elapsed / this.rampDurationSeconds);
-        this.customAudio.volume = Math.min(1, 0.1 + progress * 0.9);
+        if (this.customAudio.volume < 1.0) {
+          this.customAudio.volume = 1.0;
+        }
       }, 200);
     } catch (e) {
       console.error('[WebAudioSynth] Failed to initialize audio:', e);
